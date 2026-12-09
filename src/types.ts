@@ -32,8 +32,6 @@ export const PLACE_LABELS: Record<PlaceType, string> = {
   social: "Общение",
 };
 
-/** Типы, у которых здание под меткой подсвечивается map-building-key. */
-export const KEY_BUILDING_TYPES: PlaceType[] = ["home", "work", "mission"];
 
 export interface Place {
   id: string;

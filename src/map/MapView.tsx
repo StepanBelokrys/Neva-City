@@ -5,8 +5,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import mapStyle from "../../design/map-style.json";
 import { iconUrl } from "../icons";
-import { KEY_BUILDING_TYPES, type Place } from "../types";
-import { KeyBuildings } from "./keyBuildings";
+import type { Place } from "../types";
 import { Trees } from "./trees";
 
 // Vite не знает, где лежит воркер MapLibre 6: даём ему ссылку явно.
@@ -82,7 +81,6 @@ function buildingCenter(map: maplibregl.Map, point: maplibregl.PointLike): { lat
 export default function MapView({ places, selectedId, addMode, draft, missionCount, visibleTypes, onSelect, onPick, onLocate }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
-  const keyRef = useRef<KeyBuildings | null>(null);
   const markers = useRef(new Map<string, { marker: maplibregl.Marker; sig: string }>());
   const draftMarker = useRef<maplibregl.Marker | null>(null);
   const playerMarker = useRef<maplibregl.Marker | null>(null);
@@ -110,7 +108,6 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
     mapRef.current = map;
 
     map.on("load", () => {
-      keyRef.current = new KeyBuildings(map);
       new Trees(map, "label-street");
       setReady(true);
     });
@@ -179,7 +176,6 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
       playerMarker.current = null;
       draftMarker.current = null;
       watchId.current = null;
-      keyRef.current = null;
       setReady(false);
       map.remove();
       mapRef.current = null;
@@ -261,7 +257,6 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
         markers.current.delete(id);
       }
     }
-    keyRef.current?.setPlaces(places.filter((p) => KEY_BUILDING_TYPES.includes(p.type)));
     applyFilter();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [places, ready, missionCount]);

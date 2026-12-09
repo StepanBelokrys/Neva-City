@@ -28,9 +28,9 @@ interface Props {
 /** Угол как в игре: розыск, деньги, XP и звание — текстом с тенью, без плашки. */
 export default function Hud({ money, xp, rating, wanted, onEditMoney }: Props) {
   return (
-    <div className="hud" aria-label={`Розыск ${wanted} из 5, деньги ${money} рублей, ${xp} XP, рейтинг ${rating}`}>
+    <div className="hud" aria-label={`Розыск ${wanted} из 6, деньги ${money} рублей, ${xp} XP, рейтинг ${rating}`}>
       <div className="hud-stars">
-        {[0, 1, 2, 3, 4].map((i) => (
+        {[0, 1, 2, 3, 4, 5].map((i) => (
           <Star key={i} on={i < wanted} />
         ))}
       </div>

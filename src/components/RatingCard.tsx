@@ -29,9 +29,9 @@ function Star({ on }: { on: boolean }) {
 /** Рейтинг и розыск в углу карты. Формулы подключаются на этапе 3. */
 export default function RatingCard({ rating, wanted }: { rating: number; wanted: number }) {
   return (
-    <div className="rating-card" aria-label={`Рейтинг ${rating}, розыск ${wanted} из 5`}>
+    <div className="rating-card" aria-label={`Рейтинг ${rating}, розыск ${wanted} из 6`}>
       <div className="stars">
-        {[0, 1, 2, 3, 4].map((i) => (
+        {[0, 1, 2, 3, 4, 5].map((i) => (
           <Star key={i} on={i < wanted} />
         ))}
       </div>
