@@ -14,7 +14,9 @@ const MIN_ZOOM = 15;
 const STEP_M = 13; // шаг сетки, метров
 const MAX_TREES = 2600;
 const M_PER_DEG = 111_320;
-const SKIP_PARK = ["protected_area", "national_park", "nature_reserve", "aboriginal_lands", "state_park"];
+// Городские парки и сады в OpenMapTiles лежат в слое landcover (подкласс park, garden),
+// леса — там же с классом wood. Слой park — это заповедники и охраняемые зоны.
+const TREE_SUBCLASS = ["park", "garden", "forest", "wood", "village_green", "recreation_ground", "cemetery"];
 
 const empty: FeatureCollection = { type: "FeatureCollection", features: [] };
 
@@ -124,17 +126,18 @@ export class Trees {
       if (geom.type === "Polygon") polys.push(geom.coordinates);
       else if (geom.type === "MultiPolygon") for (const p of geom.coordinates) polys.push(p);
     };
-    for (const f of map.querySourceFeatures("openmaptiles", { sourceLayer: "park" })) {
-      if (!SKIP_PARK.includes(String(f.properties?.class))) take(f.geometry);
-    }
     for (const f of map.querySourceFeatures("openmaptiles", { sourceLayer: "landcover" })) {
-      if (f.properties?.class === "wood") take(f.geometry);
+      const c = String(f.properties?.class ?? "");
+      const sc = String(f.properties?.subclass ?? "");
+      if (c === "wood" || TREE_SUBCLASS.includes(sc)) take(f.geometry);
+    }
+    for (const f of map.querySourceFeatures("openmaptiles", { sourceLayer: "landuse" })) {
+      if (f.properties?.class === "cemetery") take(f.geometry);
     }
 
     const seen = new Set<string>();
-    const features: Feature[] = [];
-    let count = 0;
-    outer: for (const rings of polys) {
+    const spots: { i: number; j: number; lon: number; lat: number }[] = [];
+    for (const rings of polys) {
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       for (const [x, y] of rings[0]) {
         if (x < x0) x0 = x;
@@ -156,23 +159,30 @@ export class Trees {
           const lat = (j + (hash(i, j, 3) - 0.5) * 0.8) * dLat;
           if (!inPoly(lon, lat, rings)) continue;
           seen.add(key);
-          const size = 0.75 + hash(i, j, 4) * 0.5;
-          const base = 2.6 * size;
-          const top = base + 7 * size;
-          const turn = hash(i, j, 5) * Math.PI;
-          features.push({
-            type: "Feature",
-            properties: { k: "c", h: top, b: base, light: hash(i, j, 6) > 0.6 },
-            geometry: shape(lon, lat, 3.1 * size, 7, turn),
-          });
-          features.push({
-            type: "Feature",
-            properties: { k: "t", h: base + 0.5 },
-            geometry: shape(lon, lat, 0.45, 4, turn),
-          });
-          if (++count >= MAX_TREES) break outer;
+          spots.push({ i, j, lon, lat });
         }
       }
+    }
+
+    // Если деревьев слишком много, прореживаем равномерно, а не обрезаем первый парк.
+    const keep = Math.min(1, MAX_TREES / Math.max(spots.length, 1));
+    const features: Feature[] = [];
+    for (const { i, j, lon, lat } of spots) {
+      if (keep < 1 && hash(i, j, 7) > keep) continue;
+      const size = 0.75 + hash(i, j, 4) * 0.5;
+      const base = 2.6 * size;
+      const top = base + 7 * size;
+      const turn = hash(i, j, 5) * Math.PI;
+      features.push({
+        type: "Feature",
+        properties: { k: "c", h: top, b: base, light: hash(i, j, 6) > 0.6 },
+        geometry: shape(lon, lat, 3.1 * size, 7, turn),
+      });
+      features.push({
+        type: "Feature",
+        properties: { k: "t", h: base + 0.5 },
+        geometry: shape(lon, lat, 0.45, 4, turn),
+      });
     }
     src.setData({ type: "FeatureCollection", features });
   }
