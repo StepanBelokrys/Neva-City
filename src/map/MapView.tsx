@@ -1,0 +1,291 @@
+import { useEffect, useRef, useState } from "react";
+import * as maplibregl from "maplibre-gl";
+import type { StyleSpecification } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import mapStyle from "../../design/map-style.json";
+import { iconUrl } from "../icons";
+import { KEY_BUILDING_TYPES, type Place } from "../types";
+import { KeyBuildings } from "./keyBuildings";
+
+// Vite не знает, где лежит воркер MapLibre 6: даём ему ссылку явно.
+maplibregl.setWorkerUrl(workerUrl);
+
+const PALACE_SQUARE: [number, number] = [30.3141, 59.9386];
+const LONG_PRESS_MS = 550;
+const NEAR_ZOOM = 17;
+
+interface Props {
+  places: Place[];
+  selectedId: string | null;
+  addMode: boolean;
+  draft: { lat: number; lon: number } | null;
+  missionCount: (placeId: string) => number;
+  onSelect: (id: string | null) => void;
+  onPick: (lat: number, lon: number) => void;
+  onLocate?: (lonLat: [number, number]) => void;
+}
+
+function markerEl(place: Place, count: number): HTMLElement {
+  const el = document.createElement("button");
+  el.type = "button";
+  el.className = "place-marker";
+  el.setAttribute("aria-label", place.name);
+  const img = document.createElement("img");
+  img.src = iconUrl(place.type);
+  img.alt = "";
+  img.draggable = false;
+  el.appendChild(img);
+  if (count > 0) {
+    const b = document.createElement("span");
+    b.className = "place-badge";
+    b.textContent = String(count);
+    el.appendChild(b);
+  }
+  return el;
+}
+
+export default function MapView({ places, selectedId, addMode, draft, missionCount, onSelect, onPick, onLocate }: Props) {
+  const box = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const keyRef = useRef<KeyBuildings | null>(null);
+  const markers = useRef(new Map<string, { marker: maplibregl.Marker; sig: string }>());
+  const draftMarker = useRef<maplibregl.Marker | null>(null);
+  const playerMarker = useRef<maplibregl.Marker | null>(null);
+  const watchId = useRef<number | null>(null);
+  const lastFix = useRef<[number, number] | null>(null);
+  const [ready, setReady] = useState(false);
+  const [near, setNear] = useState(false);
+  const [geoError, setGeoError] = useState<string | null>(null);
+
+  // Свежие колбэки для обработчиков карты, которые вешаются один раз.
+  const cb = useRef({ onSelect, onPick, addMode, onLocate });
+  cb.current = { onSelect, onPick, addMode, onLocate };
+
+  useEffect(() => {
+    const map = new maplibregl.Map({
+      container: box.current!,
+      style: mapStyle as unknown as StyleSpecification,
+      center: PALACE_SQUARE,
+      zoom: 15.5,
+      pitch: 55,
+      bearing: -17,
+      maxPitch: 70,
+      attributionControl: { compact: true },
+    });
+    mapRef.current = map;
+
+    map.on("load", () => {
+      keyRef.current = new KeyBuildings(map);
+      setReady(true);
+    });
+    map.on("zoom", () => setNear(map.getZoom() >= NEAR_ZOOM));
+
+    map.on("click", (e) => {
+      if (cb.current.addMode) cb.current.onPick(e.lngLat.lat, e.lngLat.lng);
+      else cb.current.onSelect(null);
+    });
+
+    // Долгое нажатие: на телефоне таймер по touchstart, на компьютере правая кнопка.
+    let timer: number | undefined;
+    let start: { x: number; y: number } | null = null;
+    let suppressContextUntil = 0;
+    const cancel = () => {
+      window.clearTimeout(timer);
+      timer = undefined;
+      start = null;
+    };
+    map.on("touchstart", (e) => {
+      if (e.originalEvent.touches.length !== 1) return cancel();
+      start = { x: e.point.x, y: e.point.y };
+      const at = e.lngLat;
+      timer = window.setTimeout(() => {
+        suppressContextUntil = Date.now() + 1000;
+        navigator.vibrate?.(30);
+        cb.current.onPick(at.lat, at.lng);
+        cancel();
+      }, LONG_PRESS_MS);
+    });
+    map.on("touchmove", (e) => {
+      if (!start) return;
+      const dx = e.point.x - start.x;
+      const dy = e.point.y - start.y;
+      if (dx * dx + dy * dy > 100 || e.originalEvent.touches.length !== 1) cancel();
+    });
+    map.on("touchend", cancel);
+    map.on("touchcancel", cancel);
+    map.on("movestart", (e) => {
+      if ((e as { originalEvent?: Event }).originalEvent) cancel();
+    });
+    map.on("contextmenu", (e) => {
+      e.preventDefault();
+      if (Date.now() < suppressContextUntil) return;
+      cb.current.onPick(e.lngLat.lat, e.lngLat.lng);
+    });
+
+    // Если доступ к геопозиции уже выдан, сразу показываем «Я».
+    navigator.permissions
+      ?.query({ name: "geolocation" as PermissionName })
+      .then((s) => {
+        if (s.state === "granted") startWatch(false);
+      })
+      .catch(() => {});
+
+    const markersMap = markers.current;
+    return () => {
+      if (watchId.current !== null) navigator.geolocation.clearWatch(watchId.current);
+      markersMap.clear();
+      playerMarker.current = null;
+      draftMarker.current = null;
+      watchId.current = null;
+      keyRef.current = null;
+      setReady(false);
+      map.remove();
+      mapRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function startWatch(fly: boolean) {
+    if (!("geolocation" in navigator)) {
+      setGeoError("Геопозиция недоступна в этом браузере");
+      return;
+    }
+    let first = fly;
+    if (watchId.current !== null) {
+      if (fly && lastFix.current) mapRef.current?.flyTo({ center: lastFix.current, zoom: 16.5 });
+      return;
+    }
+    watchId.current = navigator.geolocation.watchPosition(
+      (pos) => {
+        const map = mapRef.current;
+        if (!map) return;
+        const ll: [number, number] = [pos.coords.longitude, pos.coords.latitude];
+        lastFix.current = ll;
+        cb.current.onLocate?.(ll);
+        setGeoError(null);
+        if (!playerMarker.current) {
+          const el = document.createElement("div");
+          el.className = "player-marker";
+          const img = document.createElement("img");
+          img.src = iconUrl("player");
+          img.alt = "Я";
+          el.appendChild(img);
+          playerMarker.current = new maplibregl.Marker({ element: el, rotationAlignment: "map", pitchAlignment: "map" })
+            .setLngLat(ll)
+            .addTo(map);
+        } else playerMarker.current.setLngLat(ll);
+        const heading = pos.coords.heading;
+        if (heading !== null && !Number.isNaN(heading)) playerMarker.current.setRotation(heading);
+        if (first) {
+          first = false;
+          map.flyTo({ center: ll, zoom: 16.5 });
+        }
+      },
+      (err) => {
+        setGeoError(err.code === err.PERMISSION_DENIED ? "Доступ к геопозиции запрещён" : "Не удалось определить, где ты");
+        if (watchId.current !== null) navigator.geolocation.clearWatch(watchId.current);
+        watchId.current = null;
+      },
+      { enableHighAccuracy: true, maximumAge: 10_000 },
+    );
+  }
+
+  // Синхронизация маркеров с метками.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    const seen = new Set<string>();
+    for (const p of places) {
+      seen.add(p.id);
+      const count = missionCount(p.id);
+      const sig = `${p.type}|${p.name}|${count}`;
+      const cur = markers.current.get(p.id);
+      if (cur && cur.sig === sig) {
+        cur.marker.setLngLat([p.lon, p.lat]);
+        continue;
+      }
+      cur?.marker.remove();
+      const el = markerEl(p, count);
+      el.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        cb.current.onSelect(p.id);
+      });
+      const marker = new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([p.lon, p.lat]).addTo(map);
+      markers.current.set(p.id, { marker, sig });
+    }
+    for (const [id, m] of markers.current) {
+      if (!seen.has(id)) {
+        m.marker.remove();
+        markers.current.delete(id);
+      }
+    }
+    keyRef.current?.setPlaces(places.filter((p) => KEY_BUILDING_TYPES.includes(p.type)));
+  }, [places, ready, missionCount]);
+
+  // Выбранная метка крупнее и поверх остальных.
+  useEffect(() => {
+    for (const [id, m] of markers.current) {
+      m.marker.getElement().classList.toggle("selected", id === selectedId);
+    }
+    const p = places.find((x) => x.id === selectedId);
+    const map = mapRef.current;
+    if (p && map) {
+      const pt = map.project([p.lon, p.lat]);
+      const h = map.getCanvas().clientHeight;
+      // Метка не должна прятаться под шторкой.
+      if (pt.y > h * 0.5 || pt.y < 40) map.easeTo({ center: [p.lon, p.lat], offset: [0, -h * 0.18], duration: 500 });
+    }
+  }, [selectedId, places, ready]);
+
+  // Временная точка, пока заполняется форма новой метки.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (!draft) {
+      draftMarker.current?.remove();
+      draftMarker.current = null;
+      return;
+    }
+    if (!draftMarker.current) {
+      const el = document.createElement("div");
+      el.className = "draft-marker";
+      const img = document.createElement("img");
+      img.src = iconUrl("waypoint");
+      img.alt = "";
+      el.appendChild(img);
+      draftMarker.current = new maplibregl.Marker({ element: el, anchor: "bottom" });
+    }
+    draftMarker.current.setLngLat([draft.lon, draft.lat]).addTo(map);
+  }, [draft]);
+
+  return (
+    <div className={`map-wrap${near ? " near" : ""}${addMode ? " adding" : ""}`}>
+      <div ref={box} className="map" />
+      <div className="map-buttons">
+        <button aria-label="Приблизить" onClick={() => mapRef.current?.zoomIn()}>
+          +
+        </button>
+        <button aria-label="Отдалить" onClick={() => mapRef.current?.zoomOut()}>
+          −
+        </button>
+        <button aria-label="Где я" onClick={() => startWatch(true)}>
+          <img src={iconUrl("player")} alt="" width={26} height={26} />
+        </button>
+        <button
+          aria-label="Север и наклон"
+          className="compass"
+          onClick={() => mapRef.current?.easeTo({ bearing: -17, pitch: 55 })}
+          title="Вернуть наклон"
+        >
+          3D
+        </button>
+      </div>
+      {geoError && (
+        <div className="toast" role="status" onClick={() => setGeoError(null)}>
+          {geoError}
+        </div>
+      )}
+    </div>
+  );
+}
