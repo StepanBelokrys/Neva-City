@@ -38,14 +38,29 @@ button {
 .topbar {
   flex: none;
   display: flex;
-  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--space-2);
   background: var(--ui-bar);
   padding: max(env(safe-area-inset-top), var(--space-2)) var(--space-3) 0;
   z-index: 10;
 }
+.clock {
+  flex: none;
+  padding: 0 2px 15px;
+  font: 600 13px/1 var(--font-sans);
+  color: var(--ui-bar-ink);
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+.tabs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: space-between;
+}
 .tab {
   min-height: 44px;
-  padding: 10px 6px 11px;
+  padding: 10px 4px 11px;
   border: 0;
   border-bottom: 3px solid transparent;
   background: none;
@@ -59,8 +74,8 @@ button {
 }
 @media (max-width: 370px) {
   .tab {
-    font-size: 16px;
-    padding-inline: 4px;
+    font-size: 15px;
+    padding-inline: 2px;
   }
 }
 
@@ -134,7 +149,7 @@ button {
   width: var(--icon-map-near);
   height: var(--icon-map-near);
 }
-.place-marker.selected {
+.place-pin.selected {
   z-index: 3;
 }
 /* Невидимая зона касания не меньше 44 px */
@@ -471,4 +486,107 @@ button {
 }
 .maplibregl-ctrl-attrib a {
   color: var(--ui-bar-ink);
+}
+
+/* Угол с розыском, деньгами и XP: текст с тенью, как в игре */
+.hud {
+  position: absolute;
+  right: var(--space-3);
+  top: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  z-index: 2;
+  pointer-events: none;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(20, 24, 34, 0.9), 0 0 6px rgba(20, 24, 34, 0.55);
+}
+.hud-stars {
+  display: flex;
+  gap: 3px;
+  margin-bottom: 2px;
+  filter: drop-shadow(0 1px 2px rgba(20, 24, 34, 0.9));
+}
+.hud-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-shadow: inherit;
+}
+.hud-money {
+  pointer-events: auto;
+  min-height: 30px;
+}
+.hud-num {
+  font: 700 22px/1 var(--font-display);
+  letter-spacing: 0.3px;
+  font-variant-numeric: tabular-nums;
+}
+.hud-badge {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 800 10px/1 var(--font-sans);
+  font-style: normal;
+  text-shadow: none;
+  border: 2px solid var(--icon-ink);
+  color: var(--icon-ink);
+}
+.hud-badge.money {
+  background: var(--icon-green);
+}
+.hud-badge.xp {
+  background: var(--icon-teal);
+  font-size: 8px;
+}
+.hud-rank {
+  margin-top: 2px;
+  font: 800 12px/1.2 var(--font-sans);
+  color: var(--icon-yellow);
+}
+
+/* Фильтры меток слева */
+.filters {
+  position: absolute;
+  left: var(--space-3);
+  top: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+  background: color-mix(in srgb, var(--ui-bar) 94%, transparent);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-icon);
+  z-index: 2;
+}
+.filter {
+  position: relative;
+  width: 44px;
+  height: 42px;
+  border: 0;
+  background: none;
+  color: var(--ui-bar-ink);
+  display: grid;
+  place-items: center;
+  opacity: 0.7;
+}
+.filter[aria-pressed="true"] {
+  opacity: 1;
+  color: #fff;
+}
+.filter[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--ui-accent);
 }

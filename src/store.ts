@@ -36,3 +36,20 @@ export function usePlaces() {
 
   return { places, loaded, upsert, remove };
 }
+
+const WALLET_KEY = "wallet";
+
+/** Деньги вводятся вручную: банки пока не дают личным приложениям читать баланс. */
+export function useWallet() {
+  const [money, setMoney] = useState(0);
+  useEffect(() => {
+    get<number>(WALLET_KEY)
+      .then((v) => setMoney(typeof v === "number" ? v : 0))
+      .catch(() => {});
+  }, []);
+  const save = useCallback((v: number) => {
+    setMoney(v);
+    set(WALLET_KEY, v).catch((e) => console.error("Не удалось сохранить сумму", e));
+  }, []);
+  return { money, setMoney: save };
+}

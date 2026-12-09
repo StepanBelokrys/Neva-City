@@ -2,8 +2,10 @@ import { useCallback, useMemo, useState } from "react";
 import MapView from "./map/MapView";
 import PlaceForm from "./components/PlaceForm";
 import PlaceSheet from "./components/PlaceSheet";
-import RatingCard from "./components/RatingCard";
-import { newId, usePlaces } from "./store";
+import Hud from "./components/Hud";
+import Clock from "./components/Clock";
+import MapFilters, { FILTERS } from "./components/MapFilters";
+import { newId, usePlaces, useWallet } from "./store";
 import type { Place } from "./types";
 
 type Tab = "map" | "missions" | "dossier" | "skills";
@@ -37,6 +39,19 @@ export default function App() {
   const [addMode, setAddMode] = useState(false);
   const [editing, setEditing] = useState<{ place: Place; isNew: boolean } | null>(null);
   const [me, setMe] = useState<[number, number] | null>(null);
+  const { money, setMoney } = useWallet();
+  const [filter, setFilter] = useState("all");
+  const visibleTypes = useMemo(() => {
+    const t = FILTERS.find((f) => f.id === filter)?.types;
+    return t ? new Set<string>(t) : null;
+  }, [filter]);
+
+  const editMoney = useCallback(() => {
+    const v = window.prompt("Сколько сейчас денег, ₽?", String(money));
+    if (v === null) return;
+    const n = Number(v.replace(/\s/g, "").replace(",", "."));
+    if (Number.isFinite(n) && n >= 0) setMoney(Math.round(n));
+  }, [money, setMoney]);
 
   const selected = useMemo(() => places.find((p) => p.id === selectedId) ?? null, [places, selectedId]);
   // Миссии появятся на этапе 3, пока на метках нет бейджей.
@@ -59,6 +74,8 @@ export default function App() {
   return (
     <div className="app">
       <nav className="topbar" aria-label="Разделы">
+        <Clock />
+        <div className="tabs">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -69,6 +86,7 @@ export default function App() {
             {t.label}
           </button>
         ))}
+        </div>
       </nav>
 
       <main className="screen">
@@ -78,12 +96,14 @@ export default function App() {
           addMode={addMode}
           draft={editing?.isNew ? { lat: editing.place.lat, lon: editing.place.lon } : null}
           missionCount={missionCount}
+          visibleTypes={visibleTypes}
           onSelect={onSelect}
           onPick={onPick}
           onLocate={setMe}
         />
 
-        <RatingCard rating={50} wanted={0} />
+        <Hud money={money} xp={0} rating={50} wanted={0} onEditMoney={editMoney} />
+        <MapFilters active={filter} onChange={setFilter} />
 
         {!selected && !editing && (
           <div className="add-bar">

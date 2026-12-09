@@ -7,6 +7,7 @@ import mapStyle from "../../design/map-style.json";
 import { iconUrl } from "../icons";
 import { KEY_BUILDING_TYPES, type Place } from "../types";
 import { KeyBuildings } from "./keyBuildings";
+import { Trees } from "./trees";
 
 // Vite не знает, где лежит воркер MapLibre 6: даём ему ссылку явно.
 maplibregl.setWorkerUrl(workerUrl);
@@ -14,6 +15,8 @@ maplibregl.setWorkerUrl(workerUrl);
 const PALACE_SQUARE: [number, number] = [30.3141, 59.9386];
 const LONG_PRESS_MS = 550;
 const NEAR_ZOOM = 17;
+const PITCH = 45;
+const BEARING = -17;
 
 interface Props {
   places: Place[];
@@ -21,12 +24,21 @@ interface Props {
   addMode: boolean;
   draft: { lat: number; lon: number } | null;
   missionCount: (placeId: string) => number;
+  /** Какие типы меток показывать; null — все. */
+  visibleTypes: Set<string> | null;
   onSelect: (id: string | null) => void;
   onPick: (lat: number, lon: number) => void;
   onLocate?: (lonLat: [number, number]) => void;
 }
 
-function markerEl(place: Place, count: number): HTMLElement {
+/**
+ * Корень маркера — пустой div: его позиционирует сам MapLibre (position: absolute
+ * и transform). Никаких своих position/transform/transition на корне, иначе
+ * метки съезжают с координат и «плывут» при движении камеры.
+ */
+function markerEl(place: Place, count: number): { root: HTMLElement; button: HTMLElement } {
+  const root = document.createElement("div");
+  root.className = "place-pin";
   const el = document.createElement("button");
   el.type = "button";
   el.className = "place-marker";
@@ -42,10 +54,32 @@ function markerEl(place: Place, count: number): HTMLElement {
     b.textContent = String(count);
     el.appendChild(b);
   }
-  return el;
+  root.appendChild(el);
+  return { root, button: el };
 }
 
-export default function MapView({ places, selectedId, addMode, draft, missionCount, onSelect, onPick, onLocate }: Props) {
+/** Если тапнули по зданию — точка в центре его контура, иначе null. */
+function buildingCenter(map: maplibregl.Map, point: maplibregl.PointLike): { lat: number; lng: number } | null {
+  const f = map.queryRenderedFeatures(point, { layers: ["building-3d"] })[0];
+  if (!f) return null;
+  const g = f.geometry;
+  const ring = g.type === "Polygon" ? g.coordinates[0] : g.type === "MultiPolygon" ? g.coordinates[0][0] : null;
+  if (!ring || ring.length < 3) return null;
+  // Центр масс многоугольника.
+  let a = 0, cx = 0, cy = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [x0, y0] = ring[j];
+    const [x1, y1] = ring[i];
+    const k = x0 * y1 - x1 * y0;
+    a += k;
+    cx += (x0 + x1) * k;
+    cy += (y0 + y1) * k;
+  }
+  if (Math.abs(a) < 1e-14) return null;
+  return { lng: cx / (3 * a), lat: cy / (3 * a) };
+}
+
+export default function MapView({ places, selectedId, addMode, draft, missionCount, visibleTypes, onSelect, onPick, onLocate }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const keyRef = useRef<KeyBuildings | null>(null);
@@ -68,8 +102,8 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
       style: mapStyle as unknown as StyleSpecification,
       center: PALACE_SQUARE,
       zoom: 15.5,
-      pitch: 55,
-      bearing: -17,
+      pitch: PITCH,
+      bearing: BEARING,
       maxPitch: 70,
       attributionControl: { compact: true },
     });
@@ -77,12 +111,16 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
 
     map.on("load", () => {
       keyRef.current = new KeyBuildings(map);
+      new Trees(map, "label-street");
       setReady(true);
     });
     map.on("zoom", () => setNear(map.getZoom() >= NEAR_ZOOM));
 
     map.on("click", (e) => {
-      if (cb.current.addMode) cb.current.onPick(e.lngLat.lat, e.lngLat.lng);
+      if (cb.current.addMode) {
+        const at = buildingCenter(map, e.point) ?? e.lngLat;
+        cb.current.onPick(at.lat, at.lng);
+      }
       else cb.current.onSelect(null);
     });
 
@@ -98,8 +136,10 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
     map.on("touchstart", (e) => {
       if (e.originalEvent.touches.length !== 1) return cancel();
       start = { x: e.point.x, y: e.point.y };
-      const at = e.lngLat;
+      const point = e.point;
+      const fallback = e.lngLat;
       timer = window.setTimeout(() => {
+        const at = buildingCenter(map, point) ?? fallback;
         suppressContextUntil = Date.now() + 1000;
         navigator.vibrate?.(30);
         cb.current.onPick(at.lat, at.lng);
@@ -120,7 +160,8 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
     map.on("contextmenu", (e) => {
       e.preventDefault();
       if (Date.now() < suppressContextUntil) return;
-      cb.current.onPick(e.lngLat.lat, e.lngLat.lng);
+      const at = buildingCenter(map, e.point) ?? e.lngLat;
+      cb.current.onPick(at.lat, at.lng);
     });
 
     // Если доступ к геопозиции уже выдан, сразу показываем «Я».
@@ -206,12 +247,12 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
         continue;
       }
       cur?.marker.remove();
-      const el = markerEl(p, count);
+      const { root, button: el } = markerEl(p, count);
       el.addEventListener("click", (ev) => {
         ev.stopPropagation();
         cb.current.onSelect(p.id);
       });
-      const marker = new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([p.lon, p.lat]).addTo(map);
+      const marker = new maplibregl.Marker({ element: root, anchor: "bottom" }).setLngLat([p.lon, p.lat]).addTo(map);
       markers.current.set(p.id, { marker, sig });
     }
     for (const [id, m] of markers.current) {
@@ -221,7 +262,18 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
       }
     }
     keyRef.current?.setPlaces(places.filter((p) => KEY_BUILDING_TYPES.includes(p.type)));
+    applyFilter();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [places, ready, missionCount]);
+
+  function applyFilter() {
+    for (const p of places) {
+      const m = markers.current.get(p.id);
+      if (m) m.marker.getElement().style.visibility = !visibleTypes || visibleTypes.has(p.type) ? "" : "hidden";
+    }
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(applyFilter, [visibleTypes]);
 
   // Выбранная метка крупнее и поверх остальных.
   useEffect(() => {
@@ -275,7 +327,7 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
         <button
           aria-label="Север и наклон"
           className="compass"
-          onClick={() => mapRef.current?.easeTo({ bearing: -17, pitch: 55 })}
+          onClick={() => mapRef.current?.easeTo({ bearing: BEARING, pitch: PITCH })}
           title="Вернуть наклон"
         >
           3D

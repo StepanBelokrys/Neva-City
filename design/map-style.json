@@ -2,23 +2,23 @@
  "version": 8,
  "name": "Нева Сити",
  "metadata": {
-  "about": "Стиль карты в духе игровой карты ГТА 6 для MapLibre GL JS. Тайлы OpenFreeMap (OpenMapTiles), ключ не нужен."
+  "about": "Стиль карты в духе карты ГТА 6 для MapLibre GL JS. Тайлы OpenFreeMap (OpenMapTiles), ключ не нужен. Деревья добавляет приложение (src/map/trees.ts)."
  },
  "center": [
   30.3141,
   59.9386
  ],
  "zoom": 14.5,
- "pitch": 55,
+ "pitch": 45,
  "bearing": -17,
  "light": {
   "anchor": "viewport",
   "color": "#ffffff",
-  "intensity": 0.3,
+  "intensity": 0.38,
   "position": [
-   1.2,
-   210,
-   35
+   1.15,
+   200,
+   40
   ]
  },
  "glyphs": "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
@@ -34,7 +34,7 @@
    "id": "land",
    "type": "background",
    "paint": {
-    "background-color": "#a1a5ad"
+    "background-color": "#bcc0c8"
    }
   },
   {
@@ -61,7 +61,7 @@
     false
    ],
    "paint": {
-    "fill-color": "#b1b4be",
+    "fill-color": "#c4c7ce",
     "fill-opacity": 0.7
    }
   },
@@ -79,7 +79,7 @@
     "sand"
    ],
    "paint": {
-    "fill-color": "#cdbf98"
+    "fill-color": "#e0d3a8"
    }
   },
   {
@@ -102,7 +102,7 @@
     false
    ],
    "paint": {
-    "fill-color": "#77a090",
+    "fill-color": "#9ccaa0",
     "fill-opacity": 0.85
    }
   },
@@ -120,7 +120,7 @@
     "wood"
    ],
    "paint": {
-    "fill-color": "#5f8b6f"
+    "fill-color": "#84bb8e"
    }
   },
   {
@@ -129,8 +129,27 @@
    "source": "openmaptiles",
    "source-layer": "park",
    "paint": {
-    "fill-color": "#5f8b6f"
-   }
+    "fill-color": "#84bb8e"
+   },
+   "filter": [
+    "!",
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "protected_area",
+      "national_park",
+      "nature_reserve",
+      "aboriginal_lands",
+      "state_park"
+     ],
+     true,
+     false
+    ]
+   ]
   },
   {
    "id": "water",
@@ -147,9 +166,9 @@
       "zoom"
      ],
      8,
-     "#2883a0",
+     "#2a9fc0",
      14,
-     "#3091b1"
+     "#3bb3cf"
     ]
    }
   },
@@ -159,7 +178,7 @@
    "source": "openmaptiles",
    "source-layer": "water",
    "paint": {
-    "line-color": "#4ca7ba",
+    "line-color": "#5cc6dd",
     "line-width": [
      "interpolate",
      [
@@ -211,7 +230,7 @@
    "source-layer": "water",
    "minzoom": 12,
    "paint": {
-    "line-color": "#77bac9",
+    "line-color": "#8fd8e8",
     "line-width": [
      "interpolate",
      [
@@ -249,7 +268,7 @@
    "source": "openmaptiles",
    "source-layer": "waterway",
    "paint": {
-    "line-color": "#3091b1",
+    "line-color": "#3bb3cf",
     "line-width": [
      "interpolate",
      [
@@ -312,7 +331,7 @@
     ]
    ],
    "paint": {
-    "line-color": "#c9cbd2",
+    "line-color": "#d7d9df",
     "line-width": 1.2,
     "line-dasharray": [
      2,
@@ -329,24 +348,35 @@
    "filter": [
     "all",
     [
-     "==",
+     "all",
      [
-      "geometry-type"
+      "==",
+      [
+       "geometry-type"
+      ],
+      "LineString"
      ],
-     "LineString"
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      [
+       "minor",
+       "service"
+      ],
+      true,
+      false
+     ]
     ],
     [
-     "match",
+     "!=",
      [
       "get",
-      "class"
+      "brunnel"
      ],
-     [
-      "minor",
-      "service"
-     ],
-     true,
-     false
+     "bridge"
     ]
    ],
    "layout": {
@@ -354,7 +384,7 @@
     "line-join": "round"
    },
    "paint": {
-    "line-color": "#c9cbd2",
+    "line-color": "#d7d9df",
     "line-width": [
      "interpolate",
      [
@@ -379,25 +409,36 @@
    "filter": [
     "all",
     [
-     "==",
+     "all",
      [
-      "geometry-type"
+      "==",
+      [
+       "geometry-type"
+      ],
+      "LineString"
      ],
-     "LineString"
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      [
+       "primary",
+       "secondary",
+       "tertiary"
+      ],
+      true,
+      false
+     ]
     ],
     [
-     "match",
+     "!=",
      [
       "get",
-      "class"
+      "brunnel"
      ],
-     [
-      "primary",
-      "secondary",
-      "tertiary"
-     ],
-     true,
-     false
+     "bridge"
     ]
    ],
    "layout": {
@@ -405,7 +446,7 @@
     "line-join": "round"
    },
    "paint": {
-    "line-color": "#d6d7de",
+    "line-color": "#e6e7eb",
     "line-width": [
      "interpolate",
      [
@@ -430,24 +471,35 @@
    "filter": [
     "all",
     [
-     "==",
+     "all",
      [
-      "geometry-type"
+      "==",
+      [
+       "geometry-type"
+      ],
+      "LineString"
      ],
-     "LineString"
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      [
+       "motorway",
+       "trunk"
+      ],
+      true,
+      false
+     ]
     ],
     [
-     "match",
+     "!=",
      [
       "get",
-      "class"
+      "brunnel"
      ],
-     [
-      "motorway",
-      "trunk"
-     ],
-     true,
-     false
+     "bridge"
     ]
    ],
    "layout": {
@@ -455,7 +507,7 @@
     "line-join": "round"
    },
    "paint": {
-    "line-color": "#c4bc9b",
+    "line-color": "#cdc296",
     "line-width": [
      "interpolate",
      [
@@ -480,24 +532,35 @@
    "filter": [
     "all",
     [
-     "==",
+     "all",
      [
-      "geometry-type"
+      "==",
+      [
+       "geometry-type"
+      ],
+      "LineString"
      ],
-     "LineString"
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      [
+       "motorway",
+       "trunk"
+      ],
+      true,
+      false
+     ]
     ],
     [
-     "match",
+     "!=",
      [
       "get",
-      "class"
+      "brunnel"
      ],
-     [
-      "motorway",
-      "trunk"
-     ],
-     true,
-     false
+     "bridge"
     ]
    ],
    "layout": {
@@ -505,7 +568,7 @@
     "line-join": "round"
    },
    "paint": {
-    "line-color": "#e2dfd1",
+    "line-color": "#ece3bd",
     "line-width": [
      "interpolate",
      [
@@ -531,11 +594,68 @@
    "filter": [
     "all",
     [
+     "all",
+     [
+      "==",
+      [
+       "geometry-type"
+      ],
+      "LineString"
+     ],
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      [
+       "motorway",
+       "trunk"
+      ],
+      true,
+      false
+     ]
+    ],
+    [
+     "!=",
+     [
+      "get",
+      "brunnel"
+     ],
+     "bridge"
+    ]
+   ],
+   "paint": {
+    "line-color": "#cdc296",
+    "line-width": 1,
+    "line-dasharray": [
+     6,
+     6
+    ]
+   }
+  },
+  {
+   "id": "bridge-shadow",
+   "type": "line",
+   "source": "openmaptiles",
+   "source-layer": "transportation",
+   "minzoom": 12,
+   "filter": [
+    "all",
+    [
      "==",
      [
       "geometry-type"
      ],
      "LineString"
+    ],
+    [
+     "==",
+     [
+      "get",
+      "brunnel"
+     ],
+     "bridge"
     ],
     [
      "match",
@@ -545,18 +665,300 @@
      ],
      [
       "motorway",
-      "trunk"
+      "trunk",
+      "primary",
+      "secondary",
+      "tertiary",
+      "minor",
+      "service"
      ],
      true,
      false
     ]
    ],
+   "layout": {
+    "line-cap": "butt",
+    "line-join": "round"
+   },
    "paint": {
-    "line-color": "#c4bc9b",
-    "line-width": 1,
-    "line-dasharray": [
-     6,
-     6
+    "line-color": "#1d3a4a",
+    "line-opacity": 0.28,
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     12,
+     3,
+     18,
+     44
+    ],
+    "line-blur": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     12,
+     2,
+     18,
+     10
+    ],
+    "line-translate": [
+     0,
+     9
+    ],
+    "line-translate-anchor": "viewport"
+   }
+  },
+  {
+   "id": "bridge-side",
+   "type": "line",
+   "source": "openmaptiles",
+   "source-layer": "transportation",
+   "minzoom": 12,
+   "filter": [
+    "all",
+    [
+     "==",
+     [
+      "geometry-type"
+     ],
+     "LineString"
+    ],
+    [
+     "==",
+     [
+      "get",
+      "brunnel"
+     ],
+     "bridge"
+    ],
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "motorway",
+      "trunk",
+      "primary",
+      "secondary",
+      "tertiary",
+      "minor",
+      "service"
+     ],
+     true,
+     false
+    ]
+   ],
+   "layout": {
+    "line-cap": "butt",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#9aa2b3",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     12,
+     2.4,
+     18,
+     34
+    ],
+    "line-translate": [
+     0,
+     4
+    ],
+    "line-translate-anchor": "viewport"
+   }
+  },
+  {
+   "id": "bridge-deck",
+   "type": "line",
+   "source": "openmaptiles",
+   "source-layer": "transportation",
+   "filter": [
+    "all",
+    [
+     "==",
+     [
+      "geometry-type"
+     ],
+     "LineString"
+    ],
+    [
+     "==",
+     [
+      "get",
+      "brunnel"
+     ],
+     "bridge"
+    ],
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "motorway",
+      "trunk",
+      "primary",
+      "secondary",
+      "tertiary",
+      "minor",
+      "service"
+     ],
+     true,
+     false
+    ]
+   ],
+   "layout": {
+    "line-cap": "butt",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": [
+     "case",
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      [
+       "motorway",
+       "trunk"
+      ],
+      true,
+      false
+     ],
+     "#ece3bd",
+     "#e6e7eb"
+    ],
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     8,
+     [
+      "case",
+      [
+       "match",
+       [
+        "get",
+        "class"
+       ],
+       [
+        "motorway",
+        "trunk"
+       ],
+       true,
+       false
+      ],
+      1.4,
+      [
+       "match",
+       [
+        "get",
+        "class"
+       ],
+       [
+        "minor",
+        "service"
+       ],
+       true,
+       false
+      ],
+      0.3,
+      0.8
+     ],
+     12,
+     [
+      "case",
+      [
+       "match",
+       [
+        "get",
+        "class"
+       ],
+       [
+        "motorway",
+        "trunk"
+       ],
+       true,
+       false
+      ],
+      4,
+      [
+       "match",
+       [
+        "get",
+        "class"
+       ],
+       [
+        "minor",
+        "service"
+       ],
+       true,
+       false
+      ],
+      1,
+      2.6
+     ],
+     18,
+     [
+      "case",
+      [
+       "match",
+       [
+        "get",
+        "class"
+       ],
+       [
+        "motorway",
+        "trunk"
+       ],
+       true,
+       false
+      ],
+      36,
+      [
+       "match",
+       [
+        "get",
+        "class"
+       ],
+       [
+        "minor",
+        "service"
+       ],
+       true,
+       false
+      ],
+      15,
+      27
+     ]
     ]
    }
   },
@@ -632,8 +1034,8 @@
       ],
       40
      ],
-     "#7d96bd",
-     "#92accf"
+     "#8a9dc4",
+     "#a9bad8"
     ],
     "fill-extrusion-height": [
      "interpolate",
@@ -645,25 +1047,45 @@
      ],
      14,
      0,
-     15,
+     15.2,
      [
-      "coalesce",
+      "*",
       [
-       "get",
-       "render_height"
+       "coalesce",
+       [
+        "get",
+        "render_height"
+       ],
+       10
       ],
-      10
+      0.75
      ]
     ],
     "fill-extrusion-base": [
-     "coalesce",
+     "interpolate",
      [
-      "get",
-      "render_min_height"
+      "linear"
      ],
-     0
+     [
+      "zoom"
+     ],
+     14,
+     0,
+     15.2,
+     [
+      "*",
+      [
+       "coalesce",
+       [
+        "get",
+        "render_min_height"
+       ],
+       0
+      ],
+      0.75
+     ]
     ],
-    "fill-extrusion-opacity": 0.92,
+    "fill-extrusion-opacity": 1,
     "fill-extrusion-vertical-gradient": true
    }
   },
@@ -706,7 +1128,7 @@
    },
    "paint": {
     "text-color": "#4a5060",
-    "text-halo-color": "#d6d7de",
+    "text-halo-color": "#e6e7eb",
     "text-halo-width": 1.5
    }
   },
@@ -790,7 +1212,7 @@
    },
    "paint": {
     "text-color": "#ffffff",
-    "text-halo-color": "#3b4150",
+    "text-halo-color": "#4a5162",
     "text-halo-width": 1.6,
     "text-halo-blur": 1
    }
@@ -850,7 +1272,7 @@
    },
    "paint": {
     "text-color": "#ffffff",
-    "text-halo-color": "#3b4150",
+    "text-halo-color": "#4a5162",
     "text-halo-width": 2,
     "text-halo-blur": 1
    }
