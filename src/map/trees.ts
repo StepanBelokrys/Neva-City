@@ -40,6 +40,65 @@ const CROWN: [number, number, number][] = [
   [0.95, 1.0, 0.26],
 ];
 
+/** Сколько метров держать ствол от оси дороги: полширины дороги плюс радиус кроны (до 4 м). */
+const ROAD_GAP: Record<string, number> = {
+  path: 5.5,
+  track: 6,
+  service: 7,
+  minor: 8,
+  tertiary: 10,
+  secondary: 11,
+  primary: 12,
+  trunk: 14,
+  motorway: 14,
+  rail: 6,
+  transit: 6,
+};
+const MAX_GAP = 14;
+const CELL_M = 24; // ячейка индекса дорог, метров
+const MX = M_PER_DEG * Math.cos((REF_LAT * Math.PI) / 180); // метров в градусе долготы
+const MY = M_PER_DEG;
+
+/** Дороги и дорожки рядом с экраном, разложенные по ячейкам для быстрого поиска. */
+class RoadIndex {
+  private cells = new Map<string, [number, number, number, number, number][]>();
+
+  add(line: Position[], gap: number) {
+    for (let k = 1; k < line.length; k++) {
+      const ax = line[k - 1][0] * MX, ay = line[k - 1][1] * MY;
+      const bx = line[k][0] * MX, by = line[k][1] * MY;
+      const seg: [number, number, number, number, number] = [ax, ay, bx, by, gap];
+      const cx0 = Math.floor((Math.min(ax, bx) - gap) / CELL_M);
+      const cx1 = Math.floor((Math.max(ax, bx) + gap) / CELL_M);
+      const cy0 = Math.floor((Math.min(ay, by) - gap) / CELL_M);
+      const cy1 = Math.floor((Math.max(ay, by) + gap) / CELL_M);
+      if ((cx1 - cx0) * (cy1 - cy0) > 400) continue; // длинный кусок за экраном
+      for (let cx = cx0; cx <= cx1; cx++)
+        for (let cy = cy0; cy <= cy1; cy++) {
+          const key = `${cx},${cy}`;
+          const list = this.cells.get(key);
+          if (list) list.push(seg);
+          else this.cells.set(key, [seg]);
+        }
+    }
+  }
+
+  /** Точка (в градусах) слишком близко к какой-нибудь дороге? */
+  near(lon: number, lat: number): boolean {
+    const x = lon * MX, y = lat * MY;
+    const list = this.cells.get(`${Math.floor(x / CELL_M)},${Math.floor(y / CELL_M)}`);
+    if (!list) return false;
+    for (const [ax, ay, bx, by, gap] of list) {
+      const dx = bx - ax, dy = by - ay;
+      const len = dx * dx + dy * dy;
+      const t = len ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len)) : 0;
+      const px = ax + t * dx - x, py = ay + t * dy - y;
+      if (px * px + py * py < gap * gap) return true;
+    }
+    return false;
+  }
+}
+
 const empty: FeatureCollection = { type: "FeatureCollection", features: [] };
 
 function hash(i: number, j: number, k: number): number {
@@ -221,6 +280,20 @@ export class Trees {
     const inWater = (x: number, y: number) =>
       water.some((w) => x >= w.x0 && x <= w.x1 && y >= w.y0 && y <= w.y1 && inPoly(x, y, w.rings));
 
+    // Дорожки и дороги: дерево не ставим ближе ROAD_GAP метров к их оси.
+    const roads = new RoadIndex();
+    const pad = MAX_GAP / MY;
+    for (const f of map.querySourceFeatures("openmaptiles", { sourceLayer: "transportation" })) {
+      const gap = ROAD_GAP[String(f.properties?.class ?? "")];
+      if (!gap) continue;
+      const g = f.geometry;
+      const lines = g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : [];
+      for (const line of lines) {
+        if (line.every(([x, y]) => x < west - pad || x > east + pad || y < south - pad || y > north + pad)) continue;
+        roads.add(line, gap);
+      }
+    }
+
     let added = 0;
     for (const rings of polys) {
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -242,7 +315,7 @@ export class Trees {
           if (hash(i, j, 1) < 0.62) continue; // поляны: деревья примерно в каждой третьей ячейке
           const lon = (i + (hash(i, j, 2) - 0.5) * 0.7) * D_LON;
           const lat = (j + (hash(i, j, 3) - 0.5) * 0.7) * D_LAT;
-          if (!inPoly(lon, lat, rings) || inWater(lon, lat)) continue;
+          if (!inPoly(lon, lat, rings) || inWater(lon, lat) || roads.near(lon, lat)) continue;
           this.cache.set(key, makeTree(i, j, lon, lat));
           added++;
         }
