@@ -3,20 +3,42 @@ import type { Feature, FeatureCollection, Geometry, Polygon, Position } from "ge
 import { tok } from "../tokens";
 
 /**
- * Низкополигональные 3D-деревья в парках и лесах.
- * Точки раскладываются по глобальной сетке с детерминированным сдвигом, поэтому
- * при сдвиге карты деревья не прыгают. Крона — восьмигранник на «ножке»,
- * ствол — тонкий квадрат; оба слоя fill-extrusion.
+ * 3D-деревья в парках, садах и лесах.
+ *
+ * Каждое дерево привязано к ячейке глобальной сетки с постоянным шагом
+ * (широта Петербурга, а не центр экрана), поэтому его место не меняется,
+ * как ни двигай камеру. Сгенерированные деревья копятся в кэше и не
+ * пересоздаются. При отдалении часть деревьев скрывается фильтром слоя
+ * по «ярусу» дерева: на z15 видна половина, на z16 большинство, с z17 все.
+ *
+ * Крона круглая: несколько поставленных стопкой 12-угольников разного
+ * радиуса, как низкополигональный шар. Ствол — тонкий 6-угольник.
  */
 
 const SOURCE = "trees";
 const MIN_ZOOM = 15;
-const STEP_M = 13; // шаг сетки, метров
-const MAX_TREES = 2600;
+const STEP_M = 14; // шаг сетки, метров
+const MAX_TREES = 1500; // в кэше; лишние вне экрана выбрасываются
 const M_PER_DEG = 111_320;
+const REF_LAT = 59.94; // постоянная широта для шага сетки
+const D_LAT = STEP_M / M_PER_DEG;
+const D_LON = STEP_M / (M_PER_DEG * Math.cos((REF_LAT * Math.PI) / 180));
+
 // Городские парки и сады в OpenMapTiles лежат в слое landcover (подкласс park, garden),
 // леса — там же с классом wood. Слой park — это заповедники и охраняемые зоны.
 const TREE_SUBCLASS = ["park", "garden", "forest", "wood", "village_green", "recreation_ground", "cemetery"];
+
+/** Профиль кроны: [низ, верх] в долях высоты кроны и радиус в долях радиуса. */
+const CROWN: [number, number, number][] = [
+  [0.0, 0.1, 0.58],
+  [0.1, 0.24, 0.84],
+  [0.24, 0.4, 0.97],
+  [0.4, 0.57, 1.0],
+  [0.57, 0.72, 0.93],
+  [0.72, 0.85, 0.76],
+  [0.85, 0.95, 0.52],
+  [0.95, 1.0, 0.26],
+];
 
 const empty: FeatureCollection = { type: "FeatureCollection", features: [] };
 
@@ -42,7 +64,7 @@ function inPoly(x: number, y: number, rings: Position[][]): boolean {
   return true;
 }
 
-function shape(lon: number, lat: number, r: number, sides: number, turn: number): Polygon {
+function circle(lon: number, lat: number, r: number, sides: number, turn: number): Polygon {
   const kx = 1 / (M_PER_DEG * Math.cos((lat * Math.PI) / 180));
   const ky = 1 / M_PER_DEG;
   const ring: Position[] = [];
@@ -53,13 +75,42 @@ function shape(lon: number, lat: number, r: number, sides: number, turn: number)
   return { type: "Polygon", coordinates: [ring] };
 }
 
+/** Одно дерево: ствол и ярусы кроны. Всё детерминировано от ячейки (i, j). */
+export function makeTree(i: number, j: number, lon: number, lat: number): Feature[] {
+  const size = 0.8 + hash(i, j, 4) * 0.45;
+  const trunkH = 2.2 * size;
+  const crownH = 6.2 * size;
+  const radius = 3.2 * size;
+  const turn = hash(i, j, 5) * Math.PI;
+  const r = hash(i, j, 7);
+  const tier = r < 0.5 ? 0 : r < 0.8 ? 1 : 2;
+  const shade = hash(i, j, 6) > 0.62 ? 1 : 0;
+  const out: Feature[] = [
+    {
+      type: "Feature",
+      properties: { k: "t", b: 0, h: trunkH + 0.6, tier },
+      geometry: circle(lon, lat, 0.35 * size, 6, turn),
+    },
+  ];
+  CROWN.forEach(([t0, t1, rr], n) => {
+    out.push({
+      type: "Feature",
+      properties: { k: "c", b: trunkH + t0 * crownH, h: trunkH + t1 * crownH, tier, shade, top: n >= 4 ? 1 : 0 },
+      geometry: circle(lon, lat, radius * rr, 14, turn),
+    });
+  });
+  return out;
+}
+
 export class Trees {
   private map: MlMap;
   private timer: number | undefined;
+  /** ключ ячейки → готовые фичи дерева. */
+  private cache = new Map<string, Feature[]>();
 
   constructor(map: MlMap, beforeId?: string) {
     this.map = map;
-    map.addSource(SOURCE, { type: "geojson", data: empty });
+    map.addSource(SOURCE, { type: "geojson", data: empty, buffer: 16, tolerance: 0 });
     const before = beforeId && map.getLayer(beforeId) ? beforeId : undefined;
     // Деревья «вырастают» при приближении. Выражение с zoom в MapLibre должно быть
     // верхним interpolate, а не множителем внутри "*", иначе слой отбрасывается.
@@ -69,16 +120,18 @@ export class Trees {
       ["zoom"],
       MIN_ZOOM,
       0,
-      MIN_ZOOM + 0.8,
+      MIN_ZOOM + 0.6,
       ["get", prop],
     ];
+    // Ярус дерева: на z15 видны деревья яруса 0, на z16 — 0 и 1, с z17 все.
+    const byZoom: ExpressionSpecification = ["<=", ["get", "tier"], ["step", ["zoom"], 0, 16, 1, 17, 2]];
     map.addLayer(
       {
         id: "tree-trunk",
         type: "fill-extrusion",
         source: SOURCE,
         minzoom: MIN_ZOOM,
-        filter: ["==", ["get", "k"], "t"],
+        filter: ["all", ["==", ["get", "k"], "t"], byZoom],
         paint: {
           "fill-extrusion-color": tok("map-tree-trunk"),
           "fill-extrusion-height": grow("h"),
@@ -93,19 +146,25 @@ export class Trees {
         type: "fill-extrusion",
         source: SOURCE,
         minzoom: MIN_ZOOM,
-        filter: ["==", ["get", "k"], "c"],
+        filter: ["all", ["==", ["get", "k"], "c"], byZoom],
         paint: {
-          "fill-extrusion-color": ["case", ["get", "light"], tok("map-tree-crown-light"), tok("map-tree-crown")],
+          // Верхние ярусы светлее: крона выглядит освещённой сверху.
+          "fill-extrusion-color": [
+            "case",
+            ["==", ["get", "top"], 1],
+            ["case", ["==", ["get", "shade"], 1], tok("map-tree-crown-light"), tok("map-tree-crown")],
+            ["case", ["==", ["get", "shade"], 1], tok("map-tree-crown"), tok("map-tree-crown-dark")],
+          ],
           "fill-extrusion-height": grow("h"),
           "fill-extrusion-base": grow("b"),
-          "fill-extrusion-vertical-gradient": true,
+          "fill-extrusion-vertical-gradient": false,
         },
       },
       before,
     );
     const later = () => {
       window.clearTimeout(this.timer);
-      this.timer = window.setTimeout(() => this.update(), 120);
+      this.timer = window.setTimeout(() => this.update(), 150);
     };
     map.on("moveend", later);
     map.on("sourcedata", (e) => {
@@ -117,19 +176,15 @@ export class Trees {
   private update() {
     const map = this.map;
     const src = map.getSource(SOURCE) as GeoJSONSource | undefined;
-    if (!src) return;
-    if (map.getZoom() < MIN_ZOOM - 0.3) {
-      src.setData(empty);
-      return;
-    }
+    if (!src || map.getZoom() < MIN_ZOOM - 0.5) return;
+
     const b = map.getBounds();
-    const west = b.getWest();
-    const east = b.getEast();
-    const south = b.getSouth();
-    const north = b.getNorth();
-    const lat0 = (south + north) / 2;
-    const dLat = STEP_M / M_PER_DEG;
-    const dLon = STEP_M / (M_PER_DEG * Math.cos((lat0 * Math.PI) / 180));
+    const padX = (b.getEast() - b.getWest()) * 0.15;
+    const padY = (b.getNorth() - b.getSouth()) * 0.15;
+    const west = b.getWest() - padX;
+    const east = b.getEast() + padX;
+    const south = b.getSouth() - padY;
+    const north = b.getNorth() + padY;
 
     const polys: Position[][][] = [];
     const take = (geom: Geometry) => {
@@ -145,8 +200,7 @@ export class Trees {
       if (f.properties?.class === "cemetery") take(f.geometry);
     }
 
-    const seen = new Set<string>();
-    const spots: { i: number; j: number; lon: number; lat: number }[] = [];
+    let added = 0;
     for (const rings of polys) {
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       for (const [x, y] of rings[0]) {
@@ -160,40 +214,37 @@ export class Trees {
       y0 = Math.max(y0, south);
       y1 = Math.min(y1, north);
       if (x0 > x1 || y0 > y1) continue;
-      for (let i = Math.floor(x0 / dLon); i <= Math.ceil(x1 / dLon); i++) {
-        for (let j = Math.floor(y0 / dLat); j <= Math.ceil(y1 / dLat); j++) {
+      for (let i = Math.floor(x0 / D_LON); i <= Math.ceil(x1 / D_LON); i++) {
+        for (let j = Math.floor(y0 / D_LAT); j <= Math.ceil(y1 / D_LAT); j++) {
           const key = `${i},${j}`;
-          if (seen.has(key)) continue;
-          if (hash(i, j, 1) < 0.22) continue; // поляны
-          const lon = (i + (hash(i, j, 2) - 0.5) * 0.8) * dLon;
-          const lat = (j + (hash(i, j, 3) - 0.5) * 0.8) * dLat;
+          if (this.cache.has(key)) continue; // дерево уже стоит
+          if (hash(i, j, 1) < 0.25) continue; // поляны
+          const lon = (i + (hash(i, j, 2) - 0.5) * 0.7) * D_LON;
+          const lat = (j + (hash(i, j, 3) - 0.5) * 0.7) * D_LAT;
           if (!inPoly(lon, lat, rings)) continue;
-          seen.add(key);
-          spots.push({ i, j, lon, lat });
+          this.cache.set(key, makeTree(i, j, lon, lat));
+          added++;
         }
       }
     }
 
-    // Если деревьев слишком много, прореживаем равномерно, а не обрезаем первый парк.
-    const keep = Math.min(1, MAX_TREES / Math.max(spots.length, 1));
-    const features: Feature[] = [];
-    for (const { i, j, lon, lat } of spots) {
-      if (keep < 1 && hash(i, j, 7) > keep) continue;
-      const size = 0.75 + hash(i, j, 4) * 0.5;
-      const base = 2.6 * size;
-      const top = base + 7 * size;
-      const turn = hash(i, j, 5) * Math.PI;
-      features.push({
-        type: "Feature",
-        properties: { k: "c", h: top, b: base, light: hash(i, j, 6) > 0.6 },
-        geometry: shape(lon, lat, 3.1 * size, 7, turn),
-      });
-      features.push({
-        type: "Feature",
-        properties: { k: "t", h: base + 0.5 },
-        geometry: shape(lon, lat, 0.45, 4, turn),
-      });
+    // Кэш переполнен — выбрасываем деревья далеко за экраном.
+    let removed = 0;
+    if (this.cache.size > MAX_TREES) {
+      for (const key of [...this.cache.keys()]) {
+        const [i, j] = key.split(",").map(Number);
+        const lon = i * D_LON;
+        const lat = j * D_LAT;
+        if (lon < west || lon > east || lat < south || lat > north) {
+          this.cache.delete(key);
+          removed++;
+        }
+      }
     }
+
+    if (!added && !removed) return; // ничего не изменилось — карту не трогаем
+    const features: Feature[] = [];
+    for (const feats of this.cache.values()) for (const f of feats) features.push(f);
     src.setData({ type: "FeatureCollection", features });
   }
 }
