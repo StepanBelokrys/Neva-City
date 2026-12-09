@@ -102,18 +102,13 @@ export class KeyBuildings {
       if (this.found.get(p.id)?.key === key) continue;
       const pt = map.project([p.lon, p.lat]);
       if (pt.x < 0 || pt.y < 0 || pt.x > w || pt.y > h) continue;
-      const r = 220;
-      const near = map.queryRenderedFeatures(
-        [
-          [pt.x - r, pt.y - r],
-          [pt.x + r, pt.y + r],
-        ],
-        { layers: [LAYER] },
-      );
+      // Все здания из загруженных тайлов, а не только видимые рядом с меткой:
+      // иначе корпуса длинного дома за краем поиска оставались светлыми.
+      const all = map.querySourceFeatures(TARGET.source, { sourceLayer: TARGET.sourceLayer }) as MapGeoJSONFeature[];
       // Самый маленький контур здания (с частями или без), внутри которого метка.
       let outline: Ring[] | null = null;
       let best = Infinity;
-      for (const f of map.querySourceFeatures(TARGET.source, { sourceLayer: TARGET.sourceLayer })) {
+      for (const f of all) {
         for (const rings of outerRings(f as MapGeoJSONFeature)) {
           if (!inPolygon(p.lon, p.lat, rings)) continue;
           const a = area(rings[0]);
@@ -124,8 +119,8 @@ export class KeyBuildings {
         }
       }
       const ids = new Set<string | number>();
-      for (const f of near) {
-        if (f.id === undefined) continue;
+      for (const f of all) {
+        if (f.id === undefined || f.properties?.hide_3d === true) continue;
         if (contains(f, p.lon, p.lat)) {
           ids.add(f.id);
           continue;

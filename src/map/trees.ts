@@ -1,4 +1,4 @@
-import type { Map as MlMap, GeoJSONSource } from "maplibre-gl";
+import type { Map as MlMap, GeoJSONSource, ExpressionSpecification } from "maplibre-gl";
 import type { Feature, FeatureCollection, Geometry, Polygon, Position } from "geojson";
 import { tok } from "../tokens";
 
@@ -61,7 +61,17 @@ export class Trees {
     this.map = map;
     map.addSource(SOURCE, { type: "geojson", data: empty });
     const before = beforeId && map.getLayer(beforeId) ? beforeId : undefined;
-    const grow = ["interpolate", ["linear"], ["zoom"], MIN_ZOOM, 0, MIN_ZOOM + 0.8, 1] as const;
+    // Деревья «вырастают» при приближении. Выражение с zoom в MapLibre должно быть
+    // верхним interpolate, а не множителем внутри "*", иначе слой отбрасывается.
+    const grow = (prop: string): ExpressionSpecification => [
+      "interpolate",
+      ["linear"],
+      ["zoom"],
+      MIN_ZOOM,
+      0,
+      MIN_ZOOM + 0.8,
+      ["get", prop],
+    ];
     map.addLayer(
       {
         id: "tree-trunk",
@@ -71,7 +81,7 @@ export class Trees {
         filter: ["==", ["get", "k"], "t"],
         paint: {
           "fill-extrusion-color": tok("map-tree-trunk"),
-          "fill-extrusion-height": ["*", ["get", "h"], grow as never],
+          "fill-extrusion-height": grow("h"),
           "fill-extrusion-base": 0,
         },
       },
@@ -86,8 +96,8 @@ export class Trees {
         filter: ["==", ["get", "k"], "c"],
         paint: {
           "fill-extrusion-color": ["case", ["get", "light"], tok("map-tree-crown-light"), tok("map-tree-crown")],
-          "fill-extrusion-height": ["*", ["get", "h"], grow as never],
-          "fill-extrusion-base": ["*", ["get", "b"], grow as never],
+          "fill-extrusion-height": grow("h"),
+          "fill-extrusion-base": grow("b"),
           "fill-extrusion-vertical-gradient": true,
         },
       },
