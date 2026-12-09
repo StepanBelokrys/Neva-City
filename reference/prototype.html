@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Нева Сити</title>
+<meta name="claude:search" content="Личное приложение продуктивности в стиле неоновой криминальной игры: карта Петербурга с метками дома, работы, магазинов и мест миссий, список задач-миссий со звёздами сложности и дедлайнами. Выполненные задачи поднимают продуктивный рейтинг и качают навыки, просроченные дают звёзды розыска. Маршрут к метке открывается в Яндекс Картах.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: игровой HUD ночного города, дерзко, но аккуратно
+   IDEA: карта из меню паузы в криминальной игре, только вместо ограблений твои дела
+   PICTURE: неоновая схема Петербурга, Нева бирюзой, метки-блипы
+   COLOUR and TYPE: ночной сливовый, бирюза воды, розовый неон, закатный оранжевый; Oswald + Manrope
+   LAYOUT: HUD сверху, карта на весь экран, вкладки снизу; на широком экране панель справа */
+:root{color-scheme:dark;--bg:#120a1f;--panel:#1a1030;--card:#22163d;--line:#36255a;--ink:#f6eeff;--mute:#a996c9;--pink:#ff3d8b;--orange:#ff8a3d;--sun:#ffc83d;--teal:#19c6c6;--d:'Oswald',Impact,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+.muted{color:var(--mute)}.small{font-size:13px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-v="map">
+
+<style>
+.hud{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(env(safe-area-inset-top) + 10px) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));background:linear-gradient(180deg,#1d0f33,#120a1f);border-bottom:2px solid transparent;border-image:linear-gradient(90deg,var(--pink),var(--orange),var(--sun)) 1;position:relative;z-index:5}
+.brand{font:700 26px/1 var(--d);letter-spacing:.5px;background:linear-gradient(90deg,var(--pink),var(--orange) 55%,var(--sun));-webkit-background-clip:text;background-clip:text;color:transparent;white-space:nowrap}
+.brand small{display:block;font:600 11px/1.2 Manrope,sans-serif;color:var(--mute);-webkit-text-fill-color:var(--mute);letter-spacing:0;margin-top:3px}
+.rep{display:grid;grid-template-columns:auto auto;align-items:center;gap:2px 10px;justify-items:end}
+.wanted{display:flex;gap:3px;grid-column:1/3}
+.wanted svg{width:17px;height:17px;fill:none;stroke:#5e4a80;stroke-width:1.4}
+.wanted svg.on{fill:#fff;stroke:#fff;filter:drop-shadow(0 0 4px var(--pink))}
+.score{font:700 30px/1 var(--d);color:#fff}
+.rank{font-size:12px;color:var(--sun);font-weight:800;text-align:right;line-height:1.15;max-width:9em}
+.sbar{grid-column:1/3;width:150px;height:5px;background:#2c1d48;border-radius:3px;overflow:hidden}
+.sbar i{display:block;height:100%;background:linear-gradient(90deg,var(--pink),var(--sun));transition:width .4s}
+</style>
+<header class="hud">
+  <div class="brand">НЕВА СИТИ<small>Петербург, твои миссии</small></div>
+  <div class="rep">
+    <div class="wanted" id="wanted" aria-label="Розыск"></div>
+    <div class="rank" id="rank">Свой человек</div><div class="score" id="score">50</div>
+    <div class="sbar"><i id="sbar" style="width:50%"></i></div>
+  </div>
+</header>
+
+<main style="position:relative;overflow:hidden;display:grid">
+<style>
+.view{display:none;flex-direction:column;min-height:0;grid-area:1/1}
+body[data-v=map] #v-map,body[data-v=missions] #v-missions,body[data-v=profile] #v-profile{display:flex}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) 420px}#v-map{display:flex!important;grid-area:1/1}.panel{grid-area:1/2;border-left:1px solid var(--line)}body[data-v=map] #v-missions{display:flex}.tabs .t-map{display:none}}
+.mapwrap{position:relative;flex:1;min-height:0;background:#170d28}
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+#map text{font-family:var(--d);pointer-events:none}
+.dlab{font-size:15px;fill:#7d68a3;letter-spacing:1.5px;text-anchor:middle;font-weight:500}
+.lm{font-size:10px;fill:#c9b8e6;text-anchor:middle}
+.blip{cursor:pointer}
+.blip .bl{font-size:12px;fill:#fff;font-weight:700;paint-order:stroke;stroke:#120a1f;stroke-width:4px;display:none}
+#map.near .blip .bl{display:block}
+.pulse{transform-box:fill-box;transform-origin:center;animation:pulse 1.8s ease-out infinite}
+@keyframes pulse{from{transform:scale(1);opacity:.9}to{transform:scale(2.1);opacity:0}}
+#map.adding{cursor:crosshair}
+.mapui{position:absolute;right:12px;bottom:14px;display:flex;flex-direction:column;gap:8px}
+.ib{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(26,16,48,.92);font:700 22px/1 var(--d);display:grid;place-items:center}
+.addbtn{position:absolute;left:12px;bottom:14px;height:48px;padding:0 18px;border-radius:14px;border:0;background:linear-gradient(90deg,var(--pink),var(--orange));color:#fff;font:700 17px/1 var(--d);letter-spacing:.5px;box-shadow:0 6px 24px rgba(255,61,139,.35)}
+.addbtn.on{background:#2c1d48;box-shadow:none;border:1px solid var(--pink)}
+.hint{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:rgba(18,10,31,.94);border:1px solid var(--pink);padding:8px 14px;border-radius:12px;font-size:14px;font-weight:700;width:max-content;max-width:calc(100% - 24px);text-align:center}
+.empty-map{position:absolute;left:12px;right:12px;bottom:76px;margin:auto;max-width:420px;background:rgba(26,16,48,.95);border:1px solid var(--line);border-radius:16px;padding:16px}
+.empty-map h3{margin:0 0 4px;font:700 20px/1.1 var(--d)}
+.empty-map p{margin:0 0 12px;font-size:14px;color:var(--mute)}
+.note{position:absolute;left:12px;top:10px;font-size:11px;color:#8a77ad;pointer-events:none}
+</style>
+<section id="v-map" class="view" aria-label="Карта">
+  <div class="mapwrap">
+    <svg id="map" viewBox="250 260 560 560" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Схема Петербурга с метками">
+      <defs>
+        <pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M22 0H0V22" fill="none" stroke="#24173b" stroke-width="1.2"/></pattern>
+        <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d8794"/><stop offset="1" stop-color="#17bfc2"/></linearGradient>
+        <radialGradient id="glow" cx=".5" cy=".5" r=".55"><stop offset="0" stop-color="#ff3d8b" stop-opacity=".13"/><stop offset="1" stop-color="#ff3d8b" stop-opacity="0"/></radialGradient>
+      </defs>
+      <rect x="-600" y="-600" width="2200" height="2200" fill="#1b102c"/>
+      <rect x="-600" y="-600" width="2200" height="2200" fill="url(#grid)"/>
+      <g fill="#1d3b33">
+        <ellipse cx="300" cy="232" rx="58" ry="22"/><ellipse cx="590" cy="470" rx="9" ry="14"/><ellipse cx="700" cy="497" rx="16" ry="11"/>
+        <ellipse cx="520" cy="842" rx="22" ry="30"/><ellipse cx="402" cy="300" rx="34" ry="14"/><ellipse cx="910" cy="150" rx="40" ry="26"/><ellipse cx="270" cy="150" rx="40" ry="20"/>
+      </g>
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M-600 -600H175C160 80 150 150 172 225C140 260 125 320 128 400C120 470 112 520 120 560C160 600 190 640 178 700C200 760 215 800 170 870C150 920 130 960 120 1000L80 1600H-600Z" fill="url(#sea)" stroke="#ff3d8b" stroke-opacity=".55" stroke-width="3"/>
+        <g stroke="#15b3bb">
+          <path stroke-width="28" d="M1060 1000C1000 940 950 880 925 850C880 800 830 740 775 672C780 620 800 560 805 520C805 495 795 482 785 478C740 462 690 452 626 453C590 455 560 466 544 478C525 492 500 508 478 527C455 548 430 562 404 573C370 590 330 608 290 622C250 634 200 640 140 640"/>
+          <path stroke-width="17" d="M486 503C460 486 420 476 389 473C355 468 330 458 300 448C260 438 220 433 130 430"/>
+          <path stroke-width="14" d="M650 454C625 445 590 425 567 413C552 380 548 350 540 330C530 300 520 270 511 253C480 240 440 240 400 246C360 250 310 244 270 240C220 236 190 236 160 236"/>
+          <path stroke-width="10" d="M455 262C420 278 390 296 360 304C320 314 270 324 150 330"/>
+          <path stroke-width="10" d="M805 520C850 496 890 470 930 420C960 380 990 350 1100 300"/>
+          <path stroke-width="6" d="M589 486C600 510 606 545 604 580C600 610 590 630 570 650C540 672 500 690 440 700C400 706 370 708 300 692"/>
+          <path stroke-width="5" d="M562 492C545 505 520 520 490 552C460 585 420 610 385 640C365 655 345 662 320 668"/>
+          <path stroke-width="4" d="M548 532C540 560 530 590 505 620C480 645 450 655 420 662"/>
+          <path stroke-width="6" d="M778 673C740 700 700 722 600 742C540 752 470 756 407 753C360 754 320 768 250 790"/>
+          <path stroke-width="4" d="M545 345C510 340 470 334 430 330"/>
+        </g>
+      </g>
+      <g fill="none" stroke="#4b3070" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M478 553L670 600L763 653"/><path d="M511 620L515 800L519 1100"/><path d="M670 600L652 780L640 1100"/>
+        <path d="M440 512L200 522"/><path d="M520 470L500 380L470 280"/><path d="M626 453L622 587"/>
+        <path d="M567 413L600 250L640 -100"/><path d="M356 707L300 850L262 1100"/><path d="M805 560L1100 560"/>
+        <path d="M455 262L300 180L180 110"/><path d="M763 653L870 820L1000 980"/><path d="M700 455L760 250L800 -100"/>
+        <path d="M519 900L800 920L1100 930"/><path d="M520 470L626 453"/>
+      </g>
+      <g>
+        <text class="dlab" x="290" y="545">ВАСИЛЕОСТРОВСКИЙ</text><text class="dlab" x="470" y="395">ПЕТРОГРАДСКИЙ</text>
+        <text class="dlab" x="680" y="535">ЦЕНТРАЛЬНЫЙ</text><text class="dlab" x="430" y="625">АДМИРАЛТЕЙСКИЙ</text>
+        <text class="dlab" x="660" y="300">ВЫБОРГСКИЙ</text><text class="dlab" x="850" y="300">КАЛИНИНСКИЙ</text>
+        <text class="dlab" x="900" y="610">КРАСНОГВАРДЕЙСКИЙ</text><text class="dlab" x="880" y="780">НЕВСКИЙ</text>
+        <text class="dlab" x="700" y="870">ФРУНЗЕНСКИЙ</text><text class="dlab" x="440" y="900">МОСКОВСКИЙ</text>
+        <text class="dlab" x="300" y="960">КИРОВСКИЙ</text><text class="dlab" x="330" y="80">ПРИМОРСКИЙ</text>
+        <text class="dlab" x="80" y="560" style="fill:#0b5f68">ФИНСКИЙ ЗАЛИВ</text>
+      </g>
+      <g fill="#c9b8e6">
+        <circle cx="500" cy="540" r="2.5"/><text class="lm" x="500" y="532">Эрмитаж</text>
+        <circle cx="507" cy="466" r="2.5"/><text class="lm" x="507" y="458">Петропавловка</text>
+        <circle cx="467" cy="575" r="2.5"/><text class="lm" x="467" y="590">Исаакий</text>
+        <circle cx="796" cy="480" r="2.5"/><text class="lm" x="770" y="472">Смольный</text>
+        <circle cx="770" cy="662" r="2.5"/><text class="lm" x="738" y="676">Лавра</text>
+      </g>
+      <rect x="-600" y="-600" width="2200" height="2200" fill="url(#glow)" pointer-events="none"/>
+      <g id="blips"></g>
+    </svg>
+    <div class="note">Схема условная, маршруты строят Яндекс Карты</div>
+    <div class="hint" id="hint" hidden>Коснись карты, чтобы поставить метку</div>
+    <div class="empty-map" id="emptyMap" hidden>
+      <h3>Город ждёт</h3>
+      <p>Поставь первые метки: дом, работу, спортзал. Или загрузи пример и посмотри, как всё работает.</p>
+      <div class="row"><button class="btn pri" data-act="add-mode">Поставить метку</button><button class="btn" data-act="sample">Загрузить пример</button></div>
+    </div>
+    <button class="addbtn" id="addBtn" data-act="add-mode">+ МЕТКА</button>
+    <div class="mapui">
+      <button class="ib" data-act="zin" aria-label="Приблизить">+</button>
+      <button class="ib" data-act="zout" aria-label="Отдалить">−</button>
+      <button class="ib" data-act="zreset" aria-label="Показать центр"><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="10" r="2" fill="currentColor"/></svg></button>
+    </div>
+  </div>
+</section>
+
+<style>
+.panel{overflow-y:auto;padding:18px max(16px,env(safe-area-inset-right)) 90px max(16px,env(safe-area-inset-left));background:var(--panel)}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+h1{font:700 32px/1.05 var(--d);margin:0;letter-spacing:.3px}
+h2{font:700 24px/1.1 var(--d);margin:0 0 12px}
+h3{font:700 18px/1.2 var(--d);margin:22px 0 10px;color:var(--sun);letter-spacing:.3px}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:800;font-size:15px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink);gap:6px}
+.btn.pri{background:linear-gradient(90deg,var(--pink),var(--orange));border:0;color:#fff}
+.btn.danger{background:none;border-color:#7a2342;color:#ff7aa6}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:#130b24;padding:4px;border-radius:12px;margin-bottom:14px}
+.seg button{min-height:40px;border:0;border-radius:9px;background:none;font-weight:800;font-size:14px;color:var(--mute)}
+.seg button.on{background:var(--card);color:#fff}
+.seg b{color:var(--pink);margin-left:4px}
+.mc{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;cursor:pointer}
+.mc.over{border-color:#8c2450;background:linear-gradient(90deg,rgba(255,61,139,.12),var(--card) 40%)}
+.mc.done{opacity:.62}
+.mc.done h4{text-decoration:line-through;text-decoration-color:var(--pink)}
+.chk{width:44px;height:44px;border-radius:50%;border:2px solid #5e4a80;background:none;display:grid;place-items:center;color:transparent}
+.chk svg{width:22px;height:22px}
+.mc.done .chk{background:var(--teal);border-color:var(--teal);color:#0b1f22}
+.mt{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);font-weight:700}
+.st{display:inline-flex;gap:1px}.st svg{width:13px;height:13px;fill:var(--sun)}
+h4{margin:2px 0 6px;font-size:16px;line-height:1.3;font-weight:800;overflow-wrap:anywhere}
+.meta{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--mute);font-weight:700}
+.meta .dl{color:#fff}.over .meta .dl{color:#ff7aa6}.soon .meta .dl{color:var(--sun)}
+.pl{display:inline-flex;align-items:center;gap:5px;color:var(--teal)}
+.pl i{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.empty{padding:28px 8px;text-align:center;color:var(--mute)}
+</style>
+<section id="v-missions" class="view panel" aria-label="Миссии">
+  <div class="ph"><h1>Миссии</h1><button class="btn pri" data-act="new-mission">+ Новая</button></div>
+  <div class="seg" id="seg"></div>
+  <div id="mlist"></div>
+</section>
+
+<style>
+.dos{background:linear-gradient(135deg,#2a1450,#1c1035 60%);border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:center}
+.big{font:700 72px/.9 var(--d);background:linear-gradient(180deg,#fff,#ffc0dc);-webkit-background-clip:text;background-clip:text;color:transparent;grid-row:span 3}
+.dos .rk{font:700 22px/1.1 var(--d);color:var(--sun)}
+.dos .nx{font-size:13px;color:var(--mute)}
+.dos .wanted svg{width:20px;height:20px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.tile b{display:block;font:700 28px/1 var(--d)}.tile span{font-size:13px;color:var(--mute);font-weight:700}
+.tog{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;font-weight:800;font-size:15px}
+.tog small{display:block;font-weight:600;color:var(--mute);font-size:13px}
+.tog input{width:48px;height:28px;appearance:none;-webkit-appearance:none;background:#3a2860;border-radius:14px;position:relative;flex:none;cursor:pointer}
+.tog input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .2s}
+.tog input:checked{background:var(--teal)}.tog input:checked::after{left:23px}
+.sk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;margin-bottom:12px;font-weight:800}
+.sk em{font-style:normal;color:var(--sun);font-family:var(--d);font-size:17px}
+.sk .bar{grid-column:1/3;height:8px;border-radius:4px;background:#2c1d48;overflow:hidden}
+.sk .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),#7af0e0)}
+.sk small{grid-column:1/3;color:var(--mute);font-size:12px;font-weight:700}
+.rules{margin:0;padding-left:18px;color:var(--mute);font-size:14px}
+.rules li{margin-bottom:4px}
+.log{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 10px;font-size:14px;align-items:baseline}
+.log .d{color:var(--mute);white-space:nowrap;font-size:13px}.log .g{color:var(--teal);font-weight:800;white-space:nowrap}
+.stat{margin-top:22px;font-size:13px;color:var(--mute)}
+</style>
+<section id="v-profile" class="view panel" aria-label="Продуктивный профиль">
+  <h1 style="margin-bottom:12px">Досье</h1>
+  <div class="dos">
+    <div class="big" id="pScore">50</div>
+    <div class="rk" id="pRank">Свой человек</div>
+    <div class="nx" id="pNext"></div>
+    <div class="wanted" id="pWanted"></div>
+  </div>
+  <p class="small muted" id="pWantedTxt" style="margin:8px 2px 0"></p>
+  <div class="tiles" id="tiles"></div>
+  <label class="tog"><span>Больничный или отпуск<small>Штрафы и розыск на паузе</small></span><input type="checkbox" id="vac"></label>
+  <h3>Навыки</h3>
+  <div id="skills"></div>
+  <h3>Последние пройденные</h3>
+  <div class="log" id="log"></div>
+  <h3>Как считается рейтинг</h3>
+  <ul class="rules">
+    <li>Старт 50, в зачёт идут последние 14 дней.</li>
+    <li>Мелкое дело +1, задание +2, миссия +4, сюжетная +8.</li>
+    <li>Успел к дедлайну: ещё +1. Опоздал: половина очков.</li>
+    <li>Просрочка: −2 за каждую звезду и −1 за каждый день, максимум 7.</li>
+    <li>Розыск: звезда за каждую просрочку, две за миссии от трёх звёзд.</li>
+  </ul>
+  <p class="stat" id="status">Подключение…</p>
+</section>
+</main>
+
+<style>
+.tabs{display:flex;background:#140b25;border-top:1px solid var(--line);padding:4px max(8px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 4px) max(8px,env(safe-area-inset-left));position:relative;z-index:5}
+.tabs button{flex:1;min-height:52px;border:0;background:none;color:var(--mute);font:700 15px/1 var(--d);letter-spacing:.5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;position:relative}
+.tabs svg{width:22px;height:22px}
+.tabs button.on{color:#fff}.tabs button.on svg{color:var(--pink)}
+.badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--pink);color:#fff;font:800 11px/1 Manrope,sans-serif;padding:3px 6px;border-radius:9px}
+</style>
+<nav class="tabs" aria-label="Разделы">
+  <button class="t-map on" data-act="tab" data-v="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Карта</button>
+  <button data-act="tab" data-v="missions"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z"/></svg>Миссии<span class="badge" id="badge" hidden></span></button>
+  <button data-act="tab" data-v="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Досье</button>
+</nav>
+
+<style>
+.scrim{position:fixed;inset:0;background:rgba(8,4,16,.6);z-index:20}
+.sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;max-height:88dvh;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;padding:10px 18px calc(env(safe-area-inset-bottom) + 20px);z-index:21;transform:translateY(105%);transition:transform .25s ease}
+.sheet.on{transform:none}
+.grab{width:40px;height:4px;border-radius:2px;background:#4a3870;margin:0 auto 12px}
+.sheet label{display:block;font-size:13px;font-weight:800;color:var(--mute);margin-bottom:12px}
+.sheet input:not([type=radio]),.sheet select,.sheet textarea{display:block;width:100%;margin-top:6px;min-height:46px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#130b24;font-size:16px;color:var(--ink)}
+fieldset{border:0;padding:0;margin:0 0 12px}legend{font-size:13px;font-weight:800;color:var(--mute);margin-bottom:6px;padding:0}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opt{margin:0!important}
+.opt input{position:absolute;opacity:0;pointer-events:none}
+.opt span{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:14px;font-weight:800}
+.opt span svg{width:18px;height:18px;color:var(--c)}
+.opt input:checked+span{border-color:var(--pink);background:#3a1840}
+.opt input:focus-visible+span{outline:2px solid var(--sun)}
+.tiers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.tiers .opt span{flex-direction:column;align-items:flex-start;gap:2px;width:100%;padding:8px 10px}
+.tiers small{color:var(--mute);font-size:12px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(max-width:420px){.two{grid-template-columns:1fr}}
+.sh-head{display:flex;gap:12px;align-items:center;margin-bottom:12px}.sh-head h2{margin:0}
+.ring{width:42px;height:42px;border-radius:50%;border:3px solid var(--c);display:grid;place-items:center;color:var(--c);flex:none}.ring svg{width:22px;height:22px}
+.route{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.route .btn{padding:0 8px;font-size:14px}
+.passed{position:fixed;left:0;right:0;top:34%;z-index:30;text-align:center;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(18,10,31,.98) 12%,rgba(18,10,31,.98) 88%,transparent);padding:18px 16px;animation:pin .35s ease-out}
+.passed b{display:block;font:700 clamp(34px,9vw,56px)/1 var(--d);background:linear-gradient(90deg,var(--pink),var(--orange),var(--sun));-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:1px}
+.passed span{display:block;margin-top:8px;font-weight:800}
+.passed button{pointer-events:auto;margin-top:10px}
+@keyframes pin{from{transform:scale(1.25);opacity:0}to{transform:none;opacity:1}}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 80px);transform:translateX(-50%);background:#2c1d48;border:1px solid var(--line);padding:10px 16px;border-radius:12px;font-weight:800;font-size:14px;z-index:40;max-width:calc(100% - 32px);width:max-content}
+</style>
+<div class="scrim" id="scrim" data-act="close" hidden></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Карточка"><div class="grab"></div><div id="sheetBody"></div></div>
+<div class="passed" id="passed" hidden><b>МИССИЯ ПРОЙДЕНА</b><span id="passedSub"></span><button class="btn" data-act="undo">Отменить</button></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LON0=30.18,LON1=30.45,LAT0=60.02,LAT1=59.87;
+const toXY=(lat,lon)=>[(lon-LON0)/(LON1-LON0)*1000,(LAT0-lat)/(LAT0-LAT1)*1000];
+const toLL=(x,y)=>[LAT0-y/1000*(LAT0-LAT1),LON0+x/1000*(LON1-LON0)];
+const STAR='M0 -8L2.4 -2.6L8 -2.5L3.7 1.2L5 7L0 3.8L-5 7L-3.7 1.2L-8 -2.5L-2.4 -2.6Z';
+const TYPES={
+  home:{n:'Дом',c:'#3ee08f',p:'M-8 0L0 -8L8 0H5.5V8H1.5V3H-1.5V8H-5.5V0Z'},
+  work:{n:'Работа',c:'#ffb13b',p:'M-8 -3H8V7H-8ZM-3.5 -3V-6.5H3.5V-3H1.5V-4.8H-1.5V-3Z'},
+  mission:{n:'Место миссии',c:'#ff3d8b',p:STAR},
+  shop:{n:'Магазин',c:'#3fc7ff',p:'M-7 -3H7L6 8H-6ZM-3.5 -3V-5A3.5 3.5 0 0 1 3.5 -5V-3H2V-5A2 2 0 0 0 -2 -5V-3Z'},
+  health:{n:'Здоровье',c:'#ff5d5d',p:'M-2.5 -8H2.5V-2.5H8V2.5H2.5V8H-2.5V2.5H-8V-2.5H-2.5Z'},
+  wish:{n:'Хочу сюда',c:'#b98cff',p:'M0 7.5C-9 1 -8.5 -7 -3.8 -7C-1.8 -7 -.5 -5.6 0 -4.4C.5 -5.6 1.8 -7 3.8 -7C8.5 -7 9 1 0 7.5Z'}
+};
+const SKILLS={health:'Здоровье',career:'Карьера',home:'Дом',money:'Финансы',cook:'Готовка',social:'Общение'};
+const TIER=['','Мелкое дело','Задание','Миссия','Сюжетная'];
+const GAIN=[0,1,2,4,8],XP=[0,10,25,50,120];
+const RANKS=[[0,'Лёг на дно'],[20,'Новичок с района'],[40,'Свой человек'],[60,'Решала'],[80,'Авторитет Невского'],[95,'Легенда Петербурга']];
+const MON=['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>ymd(new Date());
+const dnum=s=>{const[a,b,c]=String(s).split('-').map(Number);return Math.round(new Date(a,b-1,c).getTime()/864e5)};
+const fmt=s=>{const p=String(s).split('-');return p.length===3?(+p[2])+' '+MON[+p[1]-1]:''};
+const addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const sv=m=>Math.max(1,Math.min(4,Number(m.stars)||1));
+const starsSVG=n=>'<span class="st">'+Array.from({length:n},()=>`<svg viewBox="-9 -9 18 18"><path d="${STAR}"/></svg>`).join('')+'</span>';
+const tIcon=T=>`<svg viewBox="-10 -10 20 20"><path d="${T.p}" fill="currentColor"/></svg>`;
+
+let items={},mode='sync',col=null,editing=null,filter='active',addMode=false,lastDone=null;
+const LS='nevacity.v1';
+const places=()=>Object.values(items).filter(i=>i&&i.kind==='place');
+const missions=()=>Object.values(items).filter(i=>i&&i.kind==='mission');
+const settings=()=>items.settings||{id:'settings',kind:'settings',vacation:false};
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(items))}catch(e){}}
+function loadLocal(){try{const v=JSON.parse(localStorage.getItem(LS)||'{}');if(v&&typeof v==='object')items=v}catch(e){}}
+function put(o){items[o.id]=o;saveLocal();render();if(col){try{Promise.resolve(col.doc(o.id).set(o)).catch(()=>toast('Не удалось сохранить в облако'))}catch(e){}}}
+function del(id){delete items[id];saveLocal();render();if(col){try{Promise.resolve(col.doc(id).delete()).catch(()=>{})}catch(e){}}}
+function setMode(m){mode=m;$('#status').textContent=m==='cloud'?'Данные сохраняются в твоём аккаунте и видны на всех устройствах.':m==='sync'?'Подключение к хранилищу…':'Данные сохраняются только в этом браузере.'}
+
+function calc(){
+  const t=today(),tn=dnum(t),vac=!!settings().vacation;
+  let r=50,w=0,week=0,over=0,active=0;const xp={};for(const k in SKILLS)xp[k]=0;
+  const days=new Set(),log=[];
+  for(const m of missions()){
+    const s=sv(m);
+    if(m.done&&m.doneAt){
+      const late=!!(m.deadline&&m.doneAt>m.deadline);
+      const x=late?Math.ceil(XP[s]/2):XP[s];if(m.skill in xp)xp[m.skill]+=x;
+      const g=late?Math.ceil(GAIN[s]/2):GAIN[s]+(m.deadline?1:0);
+      const ago=tn-dnum(m.doneAt);days.add(m.doneAt);
+      if(ago<=13)r+=g;if(ago<=6)week++;log.push({m,g,x,late});
+    }else if(!m.done){
+      active++;
+      if(m.deadline&&m.deadline<t){over++;if(!vac){r-=2*s+Math.min(tn-dnum(m.deadline),7);w+=s>=3?2:1}}
+    }
+  }
+  r=Math.max(5,Math.min(100,r));w=Math.min(5,w);
+  let st=0;const d=new Date();if(!days.has(t))d.setDate(d.getDate()-1);while(days.has(ymd(d))){st++;d.setDate(d.getDate()-1)}
+  let ri=0;RANKS.forEach((k,i)=>{if(r>=k[0])ri=i});
+  log.sort((a,b)=>(b.m.doneTs||0)-(a.m.doneTs||0)||(b.m.doneAt>a.m.doneAt?1:-1));
+  return{r,w,week,over,active,xp,st,log,rank:RANKS[ri][1],next:RANKS[ri+1]};
+}
+function lvl(x){let l=1,need=100;while(x>=need){x-=need;l++;need=Math.round(need*1.25)}return{l,x,need}}
+const starsRow=w=>[0,1,2,3,4].map(i=>`<svg viewBox="-9 -9 18 18" class="${i<w?'on':''}"><path d="${STAR}"/></svg>`).join('');
+
+function dl(m){
+  if(m.done)return{t:m.doneAt?'Пройдено '+fmt(m.doneAt):'',c:''};
+  if(!m.deadline)return{t:'',c:''};
+  const df=dnum(m.deadline)-dnum(today());
+  if(df<0)return{t:'Просрочено на '+(-df)+' дн.',c:'over'};
+  if(df===0)return{t:'Сегодня',c:'soon'};
+  if(df===1)return{t:'Завтра',c:'soon'};
+  return{t:'До '+fmt(m.deadline),c:''};
+}
+function card(m){
+  const p=items[m.placeId];const T=p&&p.kind==='place'?(TYPES[p.type]||TYPES.mission):null;const d=dl(m);const s=sv(m);
+  return `<article class="mc ${m.done?'done':''} ${d.c}" data-act="edit-mission" data-id="${esc(m.id)}">
+  <button class="chk" data-act="toggle" data-id="${esc(m.id)}" aria-label="${m.done?'Вернуть в работу':'Отметить выполненной'}"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <div><div class="mt">${starsSVG(s)}${TIER[s]}</div><h4>${esc(m.title)}</h4>
+  <div class="meta"><span>${esc(SKILLS[m.skill]||'')}</span>${d.t?`<span class="dl">${d.t}</span>`:''}${T?`<span class="pl" data-act="goto" data-id="${esc(p.id)}"><i style="--c:${T.c}"></i>${esc(p.name)}</span>`:''}</div></div></article>`;
+}
+
+function render(){
+  const c=calc();
+  $('#score').textContent=c.r;$('#rank').textContent=c.rank;$('#sbar').style.width=c.r+'%';
+  $('#wanted').innerHTML=starsRow(c.w);$('#wanted').setAttribute('aria-label','Розыск: '+c.w+' из 5');
+  const b=$('#badge');b.hidden=!c.active;b.textContent=c.active;
+  renderBlips();renderMissions(c);renderProfile(c);
+  $('#emptyMap').hidden=places().length>0||addMode;
+}
+function renderMissions(c){
+  const all=missions(),t=today();
+  const act=all.filter(m=>!m.done),ov=act.filter(m=>m.deadline&&m.deadline<t),dn=all.filter(m=>m.done);
+  $('#seg').innerHTML=[['active','В работе',act.length],['over','Просрочено',ov.length],['done','Пройдено',dn.length]].map(([k,n,v])=>`<button class="${filter===k?'on':''}" data-act="filter" data-f="${k}">${n}${v?`<b>${v}</b>`:''}</button>`).join('');
+  let list=filter==='active'?act:filter==='over'?ov:dn;
+  if(filter==='done')list=list.slice().sort((a,b)=>(b.doneTs||0)-(a.doneTs||0)).slice(0,60);
+  else list=list.slice().sort((a,b)=>(a.deadline||'9999')<(b.deadline||'9999')?-1:(a.deadline||'9999')>(b.deadline||'9999')?1:sv(b)-sv(a));
+  const em={active:'Активных миссий нет. Возьми новую и заработай рейтинг.',over:'Просрочек нет, розыск чист.',done:'Здесь появятся пройденные миссии.'}[filter];
+  $('#mlist').innerHTML=list.length?list.map(card).join(''):`<div class="empty">${em}</div>`;
+}
+function renderProfile(c){
+  $('#pScore').textContent=c.r;$('#pRank').textContent=c.rank;
+  $('#pNext').textContent=c.next?'До звания «'+c.next[1]+'»: '+(c.next[0]-c.r)+' очк.':'Вершина города';
+  $('#pWanted').innerHTML=starsRow(c.w);
+  $('#pWantedTxt').textContent=settings().vacation?'Режим паузы: штрафы и розыск не считаются.':c.w?'Тебя ищут. Закрой просроченные миссии или перенеси дедлайн, чтобы сбросить звёзды.':'Розыска нет. Так держать.';
+  $('#tiles').innerHTML=[[c.week,'пройдено за 7 дней'],[c.st,'дней подряд'],[c.active,'в работе'],[c.over,'просрочено']].map(([v,l])=>`<div class="tile"><b>${v}</b><span>${l}</span></div>`).join('');
+  $('#vac').checked=!!settings().vacation;
+  $('#skills').innerHTML=Object.entries(SKILLS).map(([k,n])=>{const L=lvl(c.xp[k]);return `<div class="sk"><span>${n}</span><em>УР. ${L.l}</em><div class="bar"><i style="width:${Math.round(L.x/L.need*100)}%"></i></div><small>${L.x} / ${L.need} XP до следующего уровня</small></div>`}).join('');
+  $('#log').innerHTML=c.log.length?c.log.slice(0,8).map(e=>`<span class="d">${fmt(e.m.doneAt)}</span><span>${esc(e.m.title)}</span><span class="g">+${e.g}${e.late?' поздно':''}</span>`).join(''):'<span class="muted" style="grid-column:1/4">Пока пусто.</span>';
+}
+
+/* Карта */
+const svg=$('#map');let vb={x:250,y:260,w:560,h:560};
+function renderBlips(){
+  const k=(vb.w/560).toFixed(3);const act=missions().filter(m=>!m.done);
+  $('#blips').innerHTML=places().map(p=>{
+    const[x,y]=toXY(Number(p.lat),Number(p.lon));if(!isFinite(x)||!isFinite(y))return'';
+    const T=TYPES[p.type]||TYPES.mission;const n=act.filter(m=>m.placeId===p.id).length;
+    return `<g class="blip" data-id="${esc(p.id)}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${k})">${n?`<circle class="pulse" r="15" fill="none" stroke="${T.c}" stroke-width="2"/>`:''}<circle r="15" fill="#120a1f" stroke="${T.c}" stroke-width="3"/><path d="${T.p}" fill="${T.c}"/>${n?`<g transform="translate(12 -12)"><circle r="8" fill="#ff3d8b"/><text y="3.6" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">${n}</text></g>`:''}<text class="bl" y="31" text-anchor="middle">${esc(p.name)}</text></g>`;
+  }).join('');
+}
+function setVB(){
+  vb.w=Math.max(110,Math.min(1000,vb.w));vb.h=vb.w;
+  vb.x=Math.max(-250,Math.min(1250-vb.w,vb.x));vb.y=Math.max(-250,Math.min(1250-vb.h,vb.y));
+  svg.setAttribute('viewBox',`${vb.x.toFixed(1)} ${vb.y.toFixed(1)} ${vb.w.toFixed(1)} ${vb.h.toFixed(1)}`);
+  svg.classList.toggle('near',vb.w<380);renderBlips();
+}
+function toSvg(cx,cy){const m=svg.getScreenCTM();if(!m)return{x:vb.x+vb.w/2,y:vb.y+vb.h/2};const p=new DOMPoint(cx,cy).matrixTransform(m.inverse());return{x:p.x,y:p.y}}
+function zoomAt(cx,cy,f){const p=toSvg(cx,cy);const nw=Math.max(110,Math.min(1000,vb.w*f));vb.x=p.x-(p.x-vb.x)*nw/vb.w;vb.y=p.y-(p.y-vb.y)*nw/vb.h;vb.w=nw;setVB()}
+function zoomCenter(f){const r=svg.getBoundingClientRect();zoomAt(r.left+r.width/2,r.top+r.height/2,f)}
+function centerOn(x,y,w){if(w)vb.w=w;vb.h=vb.w;vb.x=x-vb.w/2;vb.y=y-vb.h/2;setVB()}
+const ptrs=new Map();let moved=0,pinch=null,downT=null;
+svg.addEventListener('pointerdown',e=>{try{svg.setPointerCapture(e.pointerId)}catch(_){}ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(ptrs.size===1){moved=0;downT=e.target}if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,w:vb.w};moved+=99}});
+svg.addEventListener('pointermove',e=>{
+  if(!ptrs.has(e.pointerId))return;const prev=ptrs.get(e.pointerId),cur={x:e.clientX,y:e.clientY};ptrs.set(e.pointerId,cur);
+  if(ptrs.size===1){const m=svg.getScreenCTM();if(!m)return;const dx=cur.x-prev.x,dy=cur.y-prev.y;moved+=Math.abs(dx)+Math.abs(dy);if(moved<6)return;vb.x-=dx/m.a;vb.y-=dy/m.d;setVB()}
+  else if(ptrs.size===2&&pinch){const[a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y)||1;zoomAt((a.x+b.x)/2,(a.y+b.y)/2,(pinch.w*pinch.d/d)/vb.w)}
+});
+function up(e){if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(ptrs.size===0&&moved<6&&e.type==='pointerup')tap(e)}
+svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+svg.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,e.deltaY>0?1.15:1/1.15)},{passive:false});
+function tap(e){
+  const b=downT&&downT.closest?downT.closest('.blip'):null;
+  if(b&&!addMode){placeView(b.dataset.id);return}
+  if(addMode){const p=toSvg(e.clientX,e.clientY);const[lat,lon]=toLL(p.x,p.y);setAdd(false);placeForm(null,lat,lon)}
+}
+function setAdd(on){addMode=on;svg.classList.toggle('adding',on);$('#hint').hidden=!on;const b=$('#addBtn');b.classList.toggle('on',on);b.textContent=on?'ОТМЕНА':'+ МЕТКА';$('#emptyMap').hidden=places().length>0||on}
+
+/* Шторки */
+let sheetPlace=null;
+function openSheet(html,pid){sheetPlace=pid||null;$('#sheetBody').innerHTML=html;$('#scrim').hidden=false;requestAnimationFrame(()=>$('#sheet').classList.add('on'));const f=$('#sheetBody').querySelector('input[type=text],input:not([type])');if(f&&!f.value)setTimeout(()=>f.focus(),260)}
+function closeSheet(){$('#sheet').classList.remove('on');$('#scrim').hidden=true;editing=null;sheetPlace=null}
+function placeView(id){
+  const p=items[id];if(!p)return;const T=TYPES[p.type]||TYPES.mission;const ms=missions().filter(m=>m.placeId===id&&!m.done);
+  const ll=Number(p.lat).toFixed(6)+','+Number(p.lon).toFixed(6);const y='https://yandex.ru/maps/?rtext=~'+ll+'&rtt=';
+  openSheet(`<div class="sh-head"><span class="ring" style="--c:${T.c}">${tIcon(T)}</span><div><h2>${esc(p.name)}</h2><span class="muted small">${T.n}</span></div></div>
+  <div class="route"><a class="btn pri" target="_blank" rel="noopener" href="${y}auto">На машине</a><a class="btn" target="_blank" rel="noopener" href="${y}mt">Транспорт</a><a class="btn" target="_blank" rel="noopener" href="${y}pd">Пешком</a></div>
+  <p class="muted small">Маршрут откроется в Яндекс Картах от твоего местоположения.</p>
+  <h3>Миссии здесь</h3>${ms.length?ms.map(card).join(''):'<p class="muted">Пока пусто.</p>'}
+  <div class="row" style="margin-top:12px"><button class="btn pri" data-act="new-mission" data-place="${esc(id)}">+ Миссия здесь</button><button class="btn" data-act="edit-place" data-id="${esc(id)}">Изменить метку</button></div>`,id);
+}
+function placeForm(id,lat,lon){
+  const p=id&&items[id]?items[id]:{id:'p'+uid(),kind:'place',type:'mission',name:'',lat,lon};editing=p;
+  openSheet(`<h2>${id?'Метка':'Новая метка'}</h2><form id="pf"><label>Название<input name="name" required maxlength="40" value="${esc(p.name)}" placeholder="Например, спортзал на Петроградке" autocomplete="off"></label>
+  <fieldset><legend>Тип</legend><div class="opts">${Object.entries(TYPES).map(([k,T])=>`<label class="opt"><input type="radio" name="type" value="${k}" ${p.type===k?'checked':''}><span style="--c:${T.c}">${tIcon(T)}${T.n}</span></label>`).join('')}</div></fieldset>
+  <div class="row"><button class="btn pri" type="submit">Сохранить</button>${id?`<button class="btn danger" type="button" data-act="del" data-id="${esc(id)}">Удалить</button>`:''}</div></form>`);
+}
+function missionForm(id,placeId){
+  const m=id&&items[id]?items[id]:{id:'m'+uid(),kind:'mission',title:'',stars:2,skill:'home',deadline:'',placeId:placeId||'',note:'',done:false,doneAt:'',createdAt:today()};editing=m;
+  openSheet(`<h2>${id?'Миссия':'Новая миссия'}</h2><form id="mf"><label>Что сделать<input name="title" required maxlength="90" value="${esc(m.title)}" placeholder="Например, записаться к стоматологу" autocomplete="off"></label>
+  <fieldset><legend>Уровень</legend><div class="opts tiers">${[1,2,3,4].map(s=>`<label class="opt"><input type="radio" name="stars" value="${s}" ${sv(m)===s?'checked':''}><span>${starsSVG(s)}${TIER[s]}<small>+${GAIN[s]} к рейтингу, +${XP[s]} XP</small></span></label>`).join('')}</div></fieldset>
+  <fieldset><legend>Навык</legend><div class="opts">${Object.entries(SKILLS).map(([k,n])=>`<label class="opt"><input type="radio" name="skill" value="${k}" ${m.skill===k?'checked':''}><span>${n}</span></label>`).join('')}</div></fieldset>
+  <div class="two"><label>Дедлайн<input type="date" name="deadline" value="${esc(m.deadline)}"></label><label>Метка на карте<select name="placeId"><option value="">Без метки</option>${places().map(p=>`<option value="${esc(p.id)}" ${m.placeId===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label></div>
+  <label>Заметка<textarea name="note" rows="2" maxlength="300">${esc(m.note)}</textarea></label>
+  <div class="row"><button class="btn pri" type="submit">${id?'Сохранить':'Взять миссию'}</button>${id?`<button class="btn" type="button" data-act="toggle" data-id="${esc(id)}">${m.done?'Вернуть в работу':'Выполнено'}</button><button class="btn danger" type="button" data-act="del" data-id="${esc(id)}">Удалить</button>`:''}</div></form>`);
+}
+
+let tt=null,pt=null;
+function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(tt);tt=setTimeout(()=>el.hidden=true,2400)}
+function toggle(id){
+  const m=items[id];if(!m)return;
+  if(m.done){put({...m,done:false,doneAt:'',doneTs:0});toast('Миссия снова в работе');return}
+  const before=calc().r;const nm={...m,done:true,doneAt:today(),doneTs:Date.now()};lastDone=m;put(nm);const after=calc().r;
+  const s=sv(nm),late=!!(nm.deadline&&nm.doneAt>nm.deadline),x=late?Math.ceil(XP[s]/2):XP[s];
+  $('#passedSub').textContent=(after-before>0?'+'+(after-before)+' к рейтингу, ':'Рейтинг '+after+', ')+'+'+x+' XP '+(SKILLS[nm.skill]||'');
+  const el=$('#passed');el.hidden=true;void el.offsetWidth;el.hidden=false;clearTimeout(pt);pt=setTimeout(()=>{el.hidden=true;lastDone=null},2800);
+}
+function sample(){
+  const P=[['Дом','home',59.9625,30.3065],['Работа','work',59.9305,30.3595],['Спортзал','health',59.9585,30.2905],['Продукты','shop',59.9355,30.3285],['Новая Голландия','wish',59.9295,30.2875]].map(([n,t,la,lo])=>({id:'p'+uid()+t,kind:'place',type:t,name:n,lat:la,lon:lo}));
+  P.forEach(put);
+  const M=[['Записаться к стоматологу: удалить восьмёрки',4,'health',addDays(5),-1],['Купить продукты на неделю',1,'home',addDays(0),3],['Закрыть квартальный отчёт',3,'career',addDays(-1),1],['Сходить на тренировку',2,'health',addDays(1),2],['Погулять по Новой Голландии',1,'social','',4],['Отложить 10% зарплаты',2,'money',addDays(3),-1]];
+  M.forEach(([t,s,k,d,pi],i)=>put({id:'m'+uid()+i,kind:'mission',title:t,stars:s,skill:k,deadline:d,placeId:pi>=0?P[pi].id:'',note:'Пример',done:false,doneAt:'',createdAt:today()}));
+  put({id:'m'+uid()+'d',kind:'mission',title:'Приготовить борщ по рецепту',stars:2,skill:'cook',deadline:'',placeId:P[0].id,note:'Пример',done:true,doneAt:addDays(-1),doneTs:Date.now()-864e5,createdAt:addDays(-2)});
+  toast('Загружен пример, меняй и удаляй как хочешь');
+}
+
+document.addEventListener('click',e=>{
+  const a=e.target.closest('[data-act]');if(!a)return;const act=a.dataset.act,id=a.dataset.id;
+  if(act==='tab'){document.body.dataset.v=a.dataset.v;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===a));if(a.dataset.v==='map')setVB()}
+  else if(act==='filter'){filter=a.dataset.f;render()}
+  else if(act==='toggle'){e.stopPropagation();const inForm=!!$('#mf'),sp=sheetPlace;toggle(id);if(inForm)closeSheet();else if(sp)placeView(sp)}
+  else if(act==='edit-mission')missionForm(id);
+  else if(act==='new-mission')missionForm(null,a.dataset.place);
+  else if(act==='edit-place')placeForm(id);
+  else if(act==='goto'){e.stopPropagation();const p=items[id];if(!p)return;closeSheet();if(innerWidth<900){document.body.dataset.v='map';document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.v==='map'))}const[x,y]=toXY(Number(p.lat),Number(p.lon));centerOn(x,y,Math.min(vb.w,360));placeView(id)}
+  else if(act==='del'){if(!a.dataset.sure){a.dataset.sure='1';a.textContent='Точно удалить?';return}const o=items[id];del(id);if(o&&o.kind==='place')missions().filter(m=>m.placeId===id).forEach(m=>put({...m,placeId:''}));closeSheet();toast('Удалено')}
+  else if(act==='add-mode'){if(innerWidth<900&&document.body.dataset.v!=='map')return;setAdd(!addMode)}
+  else if(act==='zin')zoomCenter(1/1.35);else if(act==='zout')zoomCenter(1.35);else if(act==='zreset')centerOn(530,540,560);
+  else if(act==='close')closeSheet();
+  else if(act==='sample'){if(!places().length)sample()}
+  else if(act==='undo'){if(lastDone){put(lastDone);lastDone=null;$('#passed').hidden=true;toast('Отменено')}}
+});
+document.addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target,fd=new FormData(f);if(!editing)return;
+  if(f.id==='pf'){const name=String(fd.get('name')||'').trim();if(!name)return;put({...editing,name,type:String(fd.get('type')||'mission')});closeSheet();toast('Метка сохранена')}
+  if(f.id==='mf'){const title=String(fd.get('title')||'').trim();if(!title)return;const isNew=!items[editing.id];put({...editing,title,stars:Number(fd.get('stars'))||2,skill:String(fd.get('skill')||'home'),deadline:String(fd.get('deadline')||''),placeId:String(fd.get('placeId')||''),note:String(fd.get('note')||'').trim()});closeSheet();toast(isNew?'Миссия взята':'Миссия сохранена')}
+});
+$('#vac').addEventListener('change',e=>{put({...settings(),vacation:e.target.checked});toast(e.target.checked?'Пауза включена':'Пауза выключена')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#sheet').classList.contains('on'))closeSheet();else if(addMode)setAdd(false)}});
+
+loadLocal();setMode('sync');render();setVB();
+(async()=>{
+  const C=window.claude;if(!C||!C.use){setMode('local');return}
+  const t=setTimeout(()=>{if(mode==='sync')setMode('local')},10000);
+  try{
+    const[db,user]=await Promise.all([C.use('db'),C.use('user')]);
+    if(!db||!user){clearTimeout(t);setMode('local');return}
+    const id=await user.id();col=db.collection('data/users/'+id);
+    col.onSnapshot(snap=>{clearTimeout(t);const n={};for(const d of snap.docs){const v=d.data();if(v&&v.id)n[v.id]={...v}}items=n;saveLocal();setMode('cloud');render()},()=>{clearTimeout(t);col=null;setMode('local')});
+  }catch(err){clearTimeout(t);col=null;setMode('local')}
+})();
+}
+</script>
+</body>
+</html>
