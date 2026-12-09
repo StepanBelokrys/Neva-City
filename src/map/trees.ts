@@ -200,6 +200,27 @@ export class Trees {
       if (f.properties?.class === "cemetery") take(f.geometry);
     }
 
+    // Вода: пруды и озёра в парках не вырезаны из контура парка, поэтому
+    // проверяем каждую точку ещё и по слою воды.
+    const water: { rings: Position[][]; x0: number; x1: number; y0: number; y1: number }[] = [];
+    for (const f of map.querySourceFeatures("openmaptiles", { sourceLayer: "water" })) {
+      const g = f.geometry;
+      const list = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+      for (const rings of list) {
+        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+        for (const [x, y] of rings[0]) {
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
+        }
+        if (x1 < west || x0 > east || y1 < south || y0 > north) continue;
+        water.push({ rings, x0, x1, y0, y1 });
+      }
+    }
+    const inWater = (x: number, y: number) =>
+      water.some((w) => x >= w.x0 && x <= w.x1 && y >= w.y0 && y <= w.y1 && inPoly(x, y, w.rings));
+
     let added = 0;
     for (const rings of polys) {
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -218,10 +239,10 @@ export class Trees {
         for (let j = Math.floor(y0 / D_LAT); j <= Math.ceil(y1 / D_LAT); j++) {
           const key = `${i},${j}`;
           if (this.cache.has(key)) continue; // дерево уже стоит
-          if (hash(i, j, 1) < 0.25) continue; // поляны
+          if (hash(i, j, 1) < 0.62) continue; // поляны: деревья примерно в каждой третьей ячейке
           const lon = (i + (hash(i, j, 2) - 0.5) * 0.7) * D_LON;
           const lat = (j + (hash(i, j, 3) - 0.5) * 0.7) * D_LAT;
-          if (!inPoly(lon, lat, rings)) continue;
+          if (!inPoly(lon, lat, rings) || inWater(lon, lat)) continue;
           this.cache.set(key, makeTree(i, j, lon, lat));
           added++;
         }
