@@ -1020,23 +1020,7 @@
    "source-layer": "building",
    "minzoom": 14,
    "paint": {
-    "fill-extrusion-color": [
-     "case",
-     [
-      ">=",
-      [
-       "coalesce",
-       [
-        "get",
-        "render_height"
-       ],
-       0
-      ],
-      40
-     ],
-     "#8a9dc4",
-     "#a9bad8"
-    ],
+    "fill-extrusion-color": "#cfd3dc",
     "fill-extrusion-height": [
      "interpolate",
      [
@@ -1087,7 +1071,15 @@
     ],
     "fill-extrusion-opacity": 1,
     "fill-extrusion-vertical-gradient": true
-   }
+   },
+   "filter": [
+    "!=",
+    [
+     "get",
+     "hide_3d"
+    ],
+    true
+   ]
   },
   {
    "id": "label-street",

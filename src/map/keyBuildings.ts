@@ -23,6 +23,29 @@ function inPolygon(x: number, y: number, rings: Ring[]): boolean {
   return true;
 }
 
+function outerRings(f: { geometry: MapGeoJSONFeature["geometry"] }): Ring[][] {
+  const g = f.geometry;
+  if (g.type === "Polygon") return [g.coordinates];
+  if (g.type === "MultiPolygon") return g.coordinates;
+  return [];
+}
+
+function area(ring: Ring): number {
+  let a = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) a += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+  return Math.abs(a / 2);
+}
+
+function centre(ring: Ring): [number, number] {
+  let x = 0, y = 0;
+  const n = ring.length - 1 || 1;
+  for (let i = 0; i < n; i++) {
+    x += ring[i][0];
+    y += ring[i][1];
+  }
+  return [x / n, y / n];
+}
+
 function contains(f: MapGeoJSONFeature, lon: number, lat: number): boolean {
   const g = f.geometry;
   if (g.type === "Polygon") return inPolygon(lon, lat, g.coordinates);
@@ -31,14 +54,18 @@ function contains(f: MapGeoJSONFeature, lon: number, lat: number): boolean {
 }
 
 /**
+ * Дом в OSM часто состоит из общего контура и отдельных частей (building:part).
+ * Контур с частями помечен hide_3d и в 3D не рисуется, поэтому подсвечиваем
+ * все видимые части, чей центр лежит внутри контура, — дом темнеет целиком.
+ *
  * Подсветка зданий под метками дома, работы и миссий цветом map-building-key.
  * Здание ищется через queryRenderedFeatures на слое building-3d (контур должен
  * содержать точку метки) и красится через feature-state. Найденный id
  * запоминается, так что подсветка держится и после ухода здания за экран.
  */
 export class KeyBuildings {
-  /** placeId → координаты, по которым искали, и id здания. */
-  private found = new Map<string, { key: string; id: string | number }>();
+  /** placeId → координаты, по которым искали, и id всех частей здания. */
+  private found = new Map<string, { key: string; ids: (string | number)[] }>();
   private lit = new Set<string | number>();
   private places: Place[] = [];
   private map: MlMap;
@@ -75,18 +102,38 @@ export class KeyBuildings {
       if (this.found.get(p.id)?.key === key) continue;
       const pt = map.project([p.lon, p.lat]);
       if (pt.x < 0 || pt.y < 0 || pt.x > w || pt.y > h) continue;
-      const r = 80;
-      const hit = map
-        .queryRenderedFeatures(
-          [
-            [pt.x - r, pt.y - r],
-            [pt.x + r, pt.y + r],
-          ],
-          { layers: [LAYER] },
-        )
-        .find((f) => f.id !== undefined && contains(f, p.lon, p.lat));
-      if (!hit) continue;
-      this.found.set(p.id, { key, id: hit.id! });
+      const r = 220;
+      const near = map.queryRenderedFeatures(
+        [
+          [pt.x - r, pt.y - r],
+          [pt.x + r, pt.y + r],
+        ],
+        { layers: [LAYER] },
+      );
+      // Самый маленький контур здания (с частями или без), внутри которого метка.
+      let outline: Ring[] | null = null;
+      let best = Infinity;
+      for (const f of map.querySourceFeatures(TARGET.source, { sourceLayer: TARGET.sourceLayer })) {
+        for (const rings of outerRings(f as MapGeoJSONFeature)) {
+          if (!inPolygon(p.lon, p.lat, rings)) continue;
+          const a = area(rings[0]);
+          if (a < best) {
+            best = a;
+            outline = rings;
+          }
+        }
+      }
+      const ids = new Set<string | number>();
+      for (const f of near) {
+        if (f.id === undefined) continue;
+        if (contains(f, p.lon, p.lat)) {
+          ids.add(f.id);
+          continue;
+        }
+        if (outline && outerRings(f).some((rings) => inPolygon(...centre(rings[0]), outline!))) ids.add(f.id);
+      }
+      if (!ids.size) continue;
+      this.found.set(p.id, { key, ids: [...ids] });
       changed = true;
     }
     if (changed) this.apply();
@@ -96,7 +143,7 @@ export class KeyBuildings {
     const want = new Set<string | number>();
     for (const p of this.places) {
       const f = this.found.get(p.id);
-      if (f) want.add(f.id);
+      if (f) for (const id of f.ids) want.add(id);
     }
     for (const id of this.lit) if (!want.has(id)) this.map.setFeatureState({ ...TARGET, id }, { key: false });
     for (const id of want) if (!this.lit.has(id)) this.map.setFeatureState({ ...TARGET, id }, { key: true });
