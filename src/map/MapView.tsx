@@ -33,6 +33,8 @@ interface Props {
   missionCount: (placeId: string) => number;
   /** Какие типы меток показывать; null — все. */
   visibleTypes: Set<string> | null;
+  /** Сюда MapView кладёт функцию «поставить метку в прицел». */
+  pickCenterRef?: { current: (() => void) | null };
   onSelect: (id: string | null) => void;
   onPick: (lat: number, lon: number) => void;
   onLocate?: (lonLat: [number, number]) => void;
@@ -43,12 +45,21 @@ interface Props {
  * и transform). Никаких своих position/transform/transition на корне, иначе
  * метки съезжают с координат и «плывут» при движении камеры.
  */
+/** Цвет плашки иконки: им же красится квадратик метки при отдалении. */
+const TYPE_COLOR: Record<string, string> = {
+  home: "#7fd68a", money: "#7fd68a", work: "#5fd7c8", mission: "#f5c84c", story: "#f5c84c",
+  grocery: "#cddcf4", cafe: "#cddcf4", social: "#cddcf4", cooking: "#ffcf9e", health: "#ffffff",
+  gym: "#ff9f94", gift: "#f8c3cb", wish: "#f8c3cb", study: "#d6c8f5",
+};
+const FAR_ZOOM = 14.5;
+
 function markerEl(place: Place, count: number): { root: HTMLElement; button: HTMLElement } {
   const root = document.createElement("div");
   root.className = "place-pin";
   const el = document.createElement("button");
   el.type = "button";
   el.className = "place-marker";
+  el.style.setProperty("--c", TYPE_COLOR[place.type] ?? "#ffffff");
   el.setAttribute("aria-label", place.name);
   const img = document.createElement("img");
   img.src = iconUrl(place.type);
@@ -86,7 +97,7 @@ function buildingCenter(map: maplibregl.Map, point: maplibregl.PointLike): { lat
   return { lng: cx / (3 * a), lat: cy / (3 * a) };
 }
 
-export default function MapView({ places, selectedId, addMode, draft, missionCount, visibleTypes, onSelect, onPick, onLocate }: Props) {
+export default function MapView({ places, selectedId, addMode, draft, missionCount, visibleTypes, pickCenterRef, onSelect, onPick, onLocate }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markers = useRef(new Map<string, { marker: maplibregl.Marker; sig: string }>());
@@ -96,6 +107,7 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
   const lastFix = useRef<[number, number] | null>(null);
   const [ready, setReady] = useState(false);
   const [near, setNear] = useState(false);
+  const [far, setFar] = useState(false);
   const flat = useRef(false);
   const [is2d, setIs2d] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
@@ -116,6 +128,13 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
       attributionControl: { compact: true },
     });
     mapRef.current = map;
+    if (pickCenterRef)
+      pickCenterRef.current = () => {
+        const c = map.getContainer();
+        const point: [number, number] = [c.clientWidth / 2, c.clientHeight / 2];
+        const at = buildingCenter(map, point) ?? map.unproject(point);
+        cb.current.onPick(at.lat, at.lng);
+      };
     // Для проверок из браузера (скриншоты на разных масштабах).
     (window as unknown as { __map?: maplibregl.Map }).__map = map;
 
@@ -137,7 +156,10 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
       const target = pitchFor(map.getZoom());
       if (Math.abs(map.getPitch() - target) > 2) map.easeTo({ pitch: target, duration: 450 }, { fromPitch: true });
     });
-    map.on("zoom", () => setNear(map.getZoom() >= NEAR_ZOOM));
+    map.on("zoom", () => {
+      setNear(map.getZoom() >= NEAR_ZOOM);
+      setFar(map.getZoom() < FAR_ZOOM);
+    });
 
     map.on("click", (e) => {
       if (cb.current.addMode) {
@@ -333,8 +355,15 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
   }, [draft]);
 
   return (
-    <div className={`map-wrap${near ? " near" : ""}${addMode ? " adding" : ""}`}>
+    <div className={`map-wrap${near ? " near" : ""}${far ? " far" : ""}${addMode ? " adding" : ""}`}>
       <div ref={box} className="map" />
+      {/* Прицел в центре карты, как в меню карты в игре: «+ Метка» ставит метку сюда. */}
+      <svg className="reticle" viewBox="0 0 48 48" aria-hidden="true">
+        <g fill="none" strokeLinecap="round">
+          <path d="M24 6 A18 18 0 0 1 39.6 15 M42 24 A18 18 0 0 1 33 39.6 M24 42 A18 18 0 0 1 8.4 33 M6 24 A18 18 0 0 1 15 8.4" stroke="#1d1622" strokeOpacity=".45" strokeWidth="5.5" />
+          <path d="M24 6 A18 18 0 0 1 39.6 15 M42 24 A18 18 0 0 1 33 39.6 M24 42 A18 18 0 0 1 8.4 33 M6 24 A18 18 0 0 1 15 8.4" stroke="#fbf6ea" strokeWidth="3" />
+        </g>
+      </svg>
       <div className="map-buttons">
         <button aria-label="Приблизить" onClick={() => mapRef.current?.zoomIn()}>
           +

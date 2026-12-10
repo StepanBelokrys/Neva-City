@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import MapView from "./map/MapView";
 import PlaceForm from "./components/PlaceForm";
 import PlaceSheet from "./components/PlaceSheet";
@@ -39,6 +39,7 @@ export default function App() {
   const { places, upsert, remove } = usePlaces();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [addMode, setAddMode] = useState(false);
+  const pickCenter = useRef<(() => void) | null>(null);
   const [editing, setEditing] = useState<{ place: Place; isNew: boolean } | null>(null);
   const [me, setMe] = useState<[number, number] | null>(null);
   const { money, setMoney } = useWallet();
@@ -99,6 +100,7 @@ export default function App() {
           draft={editing?.isNew ? { lat: editing.place.lat, lon: editing.place.lon } : null}
           missionCount={missionCount}
           visibleTypes={visibleTypes}
+          pickCenterRef={pickCenter}
           onSelect={onSelect}
           onPick={onPick}
           onLocate={setMe}
@@ -117,7 +119,7 @@ export default function App() {
                 </button>
               </>
             ) : (
-              <button className="btn btn-accent add-btn" onClick={() => setAddMode(true)}>
+              <button className="btn btn-accent add-btn" onClick={() => pickCenter.current?.()}>
                 + МЕТКА
               </button>
             )}

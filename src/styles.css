@@ -156,7 +156,6 @@ button {
   padding: 0;
   border: 0;
   background: none;
-  filter: drop-shadow(var(--shadow-icon));
   transition: width 0.15s, height 0.15s;
 }
 .place-marker img {
@@ -623,4 +622,30 @@ button {
     2px 0 0 var(--map-label-halo), -2px 0 0 var(--map-label-halo), 0 2px 0 var(--map-label-halo), 0 -2px 0 var(--map-label-halo),
     1.5px 1.5px 0 var(--map-label-halo), -1.5px -1.5px 0 var(--map-label-halo), 1.5px -1.5px 0 var(--map-label-halo), -1.5px 1.5px 0 var(--map-label-halo),
     0 2px 6px rgba(20, 24, 34, 0.5);
+}
+
+/* Отдаление: метки становятся квадратиками цвета своей категории, как в игре. */
+.far .place-marker:not(.selected) {
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid #15161a;
+  border-radius: 3px;
+  background: var(--c);
+  transform: translateY(50%);
+}
+.far .place-marker:not(.selected) img,
+.far .place-marker:not(.selected) .place-badge {
+  display: none;
+}
+
+/* Прицел в центре карты */
+.reticle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  pointer-events: none;
+  z-index: 1;
 }
