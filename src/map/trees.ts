@@ -16,7 +16,7 @@ import { tok } from "../tokens";
  */
 
 const SOURCE = "trees";
-const MIN_ZOOM = 15;
+const MIN_ZOOM = 16.2;
 const STEP_M = 14; // шаг сетки, метров
 const MAX_TREES = 1500; // в кэше; лишние вне экрана выбрасываются
 const M_PER_DEG = 111_320;
@@ -182,8 +182,8 @@ export class Trees {
       MIN_ZOOM + 0.6,
       ["get", prop],
     ];
-    // Ярус дерева: на z15 видны деревья яруса 0, на z16 — 0 и 1, с z17 все.
-    const byZoom: ExpressionSpecification = ["<=", ["get", "tier"], ["step", ["zoom"], 0, 16, 1, 17, 2]];
+    // Деревья только вблизи: с z16.2 видны деревья яруса 0, с z17 — 0 и 1, с z17.8 все.
+    const byZoom: ExpressionSpecification = ["<=", ["get", "tier"], ["step", ["zoom"], 0, 17, 1, 17.8, 2]];
     map.addLayer(
       {
         id: "tree-trunk",

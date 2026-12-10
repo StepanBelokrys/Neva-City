@@ -66,6 +66,7 @@ button {
   padding: 10px 2px 11px;
   border: 0;
   border-bottom: 3px solid transparent;
+  border-bottom-color: transparent;
   background: none;
   font: 500 18px/1 var(--font-display);
   letter-spacing: 0.8px;
@@ -73,10 +74,25 @@ button {
   opacity: 0.78;
   transition: color 0.15s, opacity 0.15s;
 }
+.tab {
+  position: relative;
+}
 .tab[aria-current="page"] {
   color: var(--ui-accent);
-  border-bottom-color: var(--ui-accent);
   opacity: 1;
+}
+/* Полоска под активной вкладкой, как в игре: сужается к краям и переливается
+   от прозрачного по краям к светло-розовому в центре. */
+.tab[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  left: -14%;
+  right: -14%;
+  bottom: -1px;
+  height: 3px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, rgba(240, 122, 169, 0) 0%, #c45cc4 18%, var(--ui-accent) 38%, #ffd0e1 50%, var(--ui-accent) 62%, #c45cc4 82%, rgba(240, 122, 169, 0) 100%);
+  box-shadow: 0 0 8px rgba(240, 122, 169, 0.45);
 }
 @media (max-width: 370px) {
   .tabs {
@@ -594,4 +610,17 @@ button {
   width: 3px;
   border-radius: 0 2px 2px 0;
   background: var(--ui-accent);
+}
+
+/* Названия районов на карте, как в игре: белым, жирно, с тёмной обводкой. */
+.district-label {
+  font: 800 18px/1 var(--font-sans);
+  color: #fff;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow:
+    2px 0 0 var(--map-label-halo), -2px 0 0 var(--map-label-halo), 0 2px 0 var(--map-label-halo), 0 -2px 0 var(--map-label-halo),
+    1.5px 1.5px 0 var(--map-label-halo), -1.5px -1.5px 0 var(--map-label-halo), 1.5px -1.5px 0 var(--map-label-halo), -1.5px 1.5px 0 var(--map-label-halo),
+    0 2px 6px rgba(20, 24, 34, 0.5);
 }

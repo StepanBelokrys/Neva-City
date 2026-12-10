@@ -7,6 +7,7 @@ import mapStyle from "../../design/map-style.json";
 import { iconUrl } from "../icons";
 import type { Place } from "../types";
 import { Trees } from "./trees";
+import { DistrictLabels } from "./districtLabels";
 
 // Vite не знает, где лежит воркер MapLibre 6: даём ему ссылку явно.
 maplibregl.setWorkerUrl(workerUrl);
@@ -14,7 +15,14 @@ maplibregl.setWorkerUrl(workerUrl);
 const PALACE_SQUARE: [number, number] = [30.3141, 59.9386];
 const LONG_PRESS_MS = 550;
 const NEAR_ZOOM = 17;
-const PITCH = 45;
+
+/** Наклон камеры по масштабу, как в игре: издалека плоско, вблизи сильный наклон. */
+function pitchFor(zoom: number): number {
+  if (zoom <= 12.5) return 0;
+  if (zoom <= 15) return ((zoom - 12.5) / 2.5) * 35;
+  if (zoom <= 17) return 35 + ((zoom - 15) / 2) * 17;
+  return 52;
+}
 const BEARING = -17;
 
 interface Props {
@@ -88,6 +96,8 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
   const lastFix = useRef<[number, number] | null>(null);
   const [ready, setReady] = useState(false);
   const [near, setNear] = useState(false);
+  const flat = useRef(false);
+  const [is2d, setIs2d] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
 
   // Свежие колбэки для обработчиков карты, которые вешаются один раз.
@@ -100,12 +110,14 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
       style: mapStyle as unknown as StyleSpecification,
       center: PALACE_SQUARE,
       zoom: 15.5,
-      pitch: PITCH,
+      pitch: pitchFor(15.5),
       bearing: BEARING,
       maxPitch: 70,
       attributionControl: { compact: true },
     });
     mapRef.current = map;
+    // Для проверок из браузера (скриншоты на разных масштабах).
+    (window as unknown as { __map?: maplibregl.Map }).__map = map;
 
     map.on("load", () => {
       // Авторство карты свёрнуто в кнопку «i»: развёрнутая строка налезала на «+ Метка».
@@ -115,8 +127,15 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
         el?.classList.remove("maplibregl-compact-show");
         el?.removeAttribute("open");
       });
-      new Trees(map, "label-street");
+      new Trees(map);
+      new DistrictLabels(map);
       setReady(true);
+    });
+    // После зума камера плавно принимает наклон для нового масштаба (если не выбран 2D).
+    map.on("zoomend", (e) => {
+      if (flat.current || (e as { fromPitch?: boolean }).fromPitch) return;
+      const target = pitchFor(map.getZoom());
+      if (Math.abs(map.getPitch() - target) > 2) map.easeTo({ pitch: target, duration: 450 }, { fromPitch: true });
     });
     map.on("zoom", () => setNear(map.getZoom() >= NEAR_ZOOM));
 
@@ -327,12 +346,18 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
           <img src={iconUrl("player")} alt="" width={26} height={26} />
         </button>
         <button
-          aria-label="Север и наклон"
+          aria-label={is2d ? "Включить 3D" : "Включить 2D"}
           className="compass"
-          onClick={() => mapRef.current?.easeTo({ bearing: BEARING, pitch: PITCH })}
-          title="Вернуть наклон"
+          onClick={() => {
+            const map = mapRef.current;
+            if (!map) return;
+            flat.current = !flat.current;
+            setIs2d(flat.current);
+            map.easeTo({ bearing: flat.current ? 0 : BEARING, pitch: flat.current ? 0 : pitchFor(map.getZoom()) }, { fromPitch: true });
+          }}
+          title={is2d ? "Объёмный вид" : "Плоский вид"}
         >
-          3D
+          {is2d ? "3D" : "2D"}
         </button>
       </div>
       {geoError && (
