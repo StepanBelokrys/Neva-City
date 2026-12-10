@@ -1,14 +1,8 @@
-const RANKS: [number, string][] = [
-  [95, "Легенда Петербурга"],
-  [80, "Авторитет Невского"],
-  [60, "Решала"],
-  [40, "Свой человек"],
-  [20, "Новичок с района"],
-  [0, "Лёг на дно"],
-];
+import { stateFor } from "../productivity";
 
+/** Название состояния продуктивности для рейтинга (раньше здесь были звания). */
 export function rankFor(rating: number): string {
-  return RANKS.find(([min]) => rating >= min)![1];
+  return stateFor(rating).name;
 }
 
 function Star({ on }: { on: boolean }) {

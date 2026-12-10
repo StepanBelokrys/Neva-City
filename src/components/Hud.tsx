@@ -1,4 +1,4 @@
-import { rankFor } from "./RatingCard";
+import { stateFor } from "../productivity";
 
 const fmt = new Intl.NumberFormat("ru-RU");
 
@@ -27,6 +27,7 @@ interface Props {
 
 /** Угол как в игре: розыск, деньги, XP и звание — текстом с тенью, без плашки. */
 export default function Hud({ money, xp, rating, wanted, onEditMoney }: Props) {
+  const state = stateFor(rating);
   return (
     <div className="hud" aria-label={`Розыск ${wanted} из 6, деньги ${money} рублей, ${xp} XP, рейтинг ${rating}`}>
       <div className="hud-stars">
@@ -42,8 +43,8 @@ export default function Hud({ money, xp, rating, wanted, onEditMoney }: Props) {
         <span className="hud-num">{fmt.format(xp)}</span>
         <i className="hud-badge xp">XP</i>
       </div>
-      <div className="hud-rank">
-        {rankFor(rating)} · {rating}
+      <div className="hud-rank" style={{ color: state.color }}>
+        {state.name} · {rating}
       </div>
     </div>
   );

@@ -108,6 +108,13 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
     mapRef.current = map;
 
     map.on("load", () => {
+      // Авторство карты свёрнуто в кнопку «i»: развёрнутая строка налезала на «+ Метка».
+      // MapLibre раскрывает её, когда приходят тайлы, поэтому сворачиваем после первой отрисовки.
+      map.once("idle", () => {
+        const el = map.getContainer().querySelector(".maplibregl-ctrl-attrib");
+        el?.classList.remove("maplibregl-compact-show");
+        el?.removeAttribute("open");
+      });
       new Trees(map, "label-street");
       setReady(true);
     });
