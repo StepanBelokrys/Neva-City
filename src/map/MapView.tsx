@@ -7,6 +7,7 @@ import mapStyle from "../../design/map-style.json";
 import { iconUrl } from "../icons";
 import type { Place } from "../types";
 import { Trees } from "./trees";
+import { Districts } from "./districts";
 import { DistrictLabels } from "./districtLabels";
 
 // Vite не знает, где лежит воркер MapLibre 6: даём ему ссылку явно.
@@ -47,7 +48,7 @@ interface Props {
  */
 /** Цвет плашки иконки: им же красится квадратик метки при отдалении. */
 const TYPE_COLOR: Record<string, string> = {
-  home: "#7fd68a", money: "#7fd68a", work: "#5fd7c8", mission: "#f5c84c", story: "#f5c84c",
+  home: "#5fd7c8", money: "#7fd68a", work: "#5fd7c8", mission: "#f5c84c", story: "#f5c84c",
   grocery: "#cddcf4", cafe: "#cddcf4", social: "#cddcf4", cooking: "#ffcf9e", health: "#ffffff",
   gym: "#ff9f94", gift: "#f8c3cb", wish: "#f8c3cb", study: "#d6c8f5",
 };
@@ -111,6 +112,8 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
   const flat = useRef(false);
   const [is2d, setIs2d] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
+  const districts = useRef<Districts | null>(null);
+  const [area, setArea] = useState<string | null>(null);
 
   // Свежие колбэки для обработчиков карты, которые вешаются один раз.
   const cb = useRef({ onSelect, onPick, addMode, onLocate });
@@ -148,6 +151,7 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
       });
       new Trees(map);
       new DistrictLabels(map);
+      districts.current = new Districts(map, setArea);
       setReady(true);
     });
     // После зума камера плавно принимает наклон для нового масштаба (если не выбран 2D).
@@ -247,6 +251,7 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
         if (!map) return;
         const ll: [number, number] = [pos.coords.longitude, pos.coords.latitude];
         lastFix.current = ll;
+        districts.current?.visit(ll[0], ll[1]);
         cb.current.onLocate?.(ll);
         setGeoError(null);
         if (!playerMarker.current) {
@@ -275,6 +280,11 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
       { enableHighAccuracy: true, maximumAge: 10_000 },
     );
   }
+
+  // Метки открывают свои округа из тумана.
+  useEffect(() => {
+    if (ready) districts.current?.setPlaces(places.map((p) => [p.lon, p.lat]));
+  }, [places, ready]);
 
   // Синхронизация маркеров с метками.
   useEffect(() => {
@@ -358,6 +368,7 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
     <div className={`map-wrap${near ? " near" : ""}${far ? " far" : ""}${addMode ? " adding" : ""}`}>
       <div ref={box} className="map" />
       {/* Прицел в центре карты, как в меню карты в игре: «+ Метка» ставит метку сюда. */}
+      {area && <div className="area-name">{area}</div>}
       <svg className="reticle" viewBox="0 0 30 30" aria-hidden="true">
         <g fill="none" strokeLinecap="round">
           <path d="M15 4 A11 11 0 0 1 24.5 9.5 M26 15 A11 11 0 0 1 20.5 24.5 M15 26 A11 11 0 0 1 5.5 20.5 M4 15 A11 11 0 0 1 9.5 5.5" stroke="#1d1622" strokeOpacity=".35" strokeWidth="3" />

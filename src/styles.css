@@ -639,3 +639,19 @@ button {
   pointer-events: none;
   z-index: 1;
 }
+
+/* Округ под прицелом, как название района в углу карты ГТА */
+.area-name {
+  position: absolute;
+  right: 14px;
+  bottom: 84px;
+  max-width: 150px;
+  text-align: right;
+  font: 600 15px/1.15 var(--font-display);
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #fff;
+  text-shadow: 0 0 2px var(--map-label-halo), 0 0 2px var(--map-label-halo), 0 1px 3px var(--map-label-halo);
+  pointer-events: none;
+  z-index: 1;
+}
