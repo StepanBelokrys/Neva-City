@@ -132,7 +132,7 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
       pickCenterRef.current = () => {
         const c = map.getContainer();
         const point: [number, number] = [c.clientWidth / 2, c.clientHeight / 2];
-        const at = buildingCenter(map, point) ?? map.unproject(point);
+        const at = map.unproject(point); // ровно под прицелом, без привязки к зданию
         cb.current.onPick(at.lat, at.lng);
       };
     // Для проверок из браузера (скриншоты на разных масштабах).
@@ -358,11 +358,12 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
     <div className={`map-wrap${near ? " near" : ""}${far ? " far" : ""}${addMode ? " adding" : ""}`}>
       <div ref={box} className="map" />
       {/* Прицел в центре карты, как в меню карты в игре: «+ Метка» ставит метку сюда. */}
-      <svg className="reticle" viewBox="0 0 48 48" aria-hidden="true">
+      <svg className="reticle" viewBox="0 0 30 30" aria-hidden="true">
         <g fill="none" strokeLinecap="round">
-          <path d="M24 6 A18 18 0 0 1 39.6 15 M42 24 A18 18 0 0 1 33 39.6 M24 42 A18 18 0 0 1 8.4 33 M6 24 A18 18 0 0 1 15 8.4" stroke="#1d1622" strokeOpacity=".45" strokeWidth="5.5" />
-          <path d="M24 6 A18 18 0 0 1 39.6 15 M42 24 A18 18 0 0 1 33 39.6 M24 42 A18 18 0 0 1 8.4 33 M6 24 A18 18 0 0 1 15 8.4" stroke="#fbf6ea" strokeWidth="3" />
+          <path d="M15 4 A11 11 0 0 1 24.5 9.5 M26 15 A11 11 0 0 1 20.5 24.5 M15 26 A11 11 0 0 1 5.5 20.5 M4 15 A11 11 0 0 1 9.5 5.5" stroke="#1d1622" strokeOpacity=".35" strokeWidth="3" />
+          <path d="M15 4 A11 11 0 0 1 24.5 9.5 M26 15 A11 11 0 0 1 20.5 24.5 M15 26 A11 11 0 0 1 5.5 20.5 M4 15 A11 11 0 0 1 9.5 5.5" stroke="#fbf6ea" strokeWidth="1.5" />
         </g>
+        <circle cx="15" cy="15" r="2" fill="#fbf6ea" stroke="#1d1622" strokeOpacity=".45" strokeWidth="1" />
       </svg>
       <div className="map-buttons">
         <button aria-label="Приблизить" onClick={() => mapRef.current?.zoomIn()}>

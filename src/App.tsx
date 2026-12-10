@@ -3,7 +3,6 @@ import MapView from "./map/MapView";
 import PlaceForm from "./components/PlaceForm";
 import PlaceSheet from "./components/PlaceSheet";
 import Hud from "./components/Hud";
-import Clock from "./components/Clock";
 import MapFilters, { FILTERS } from "./components/MapFilters";
 import { newId, usePlaces, useWallet } from "./store";
 import type { Place } from "./types";
@@ -77,7 +76,6 @@ export default function App() {
   return (
     <div className="app">
       <nav className="topbar" aria-label="Разделы">
-        <Clock />
         <div className="tabs">
         {TABS.map((t) => (
           <button

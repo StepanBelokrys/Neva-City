@@ -39,23 +39,12 @@ button {
    а если экран узкий, боковые колонки не дают времени наехать на них. */
 .topbar {
   flex: none;
-  display: grid;
-  grid-template-columns: minmax(46px, 1fr) auto minmax(46px, 1fr);
+  display: flex;
+  justify-content: center;
   align-items: end;
   background: var(--ui-bar);
   padding: max(env(safe-area-inset-top), var(--space-2)) var(--space-3) 0;
   z-index: 10;
-}
-/* Время: тихое, в углу, не спорит с вкладками */
-.clock {
-  justify-self: start;
-  padding: 0 0 17px var(--space-1);
-  font: 600 12px/1 var(--font-sans);
-  letter-spacing: 0.4px;
-  color: var(--ui-bar-ink);
-  opacity: 0.5;
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
 }
 .tabs {
   display: flex;
@@ -150,6 +139,7 @@ button {
 }
 
 .place-marker {
+  display: block; /* иначе строчный зазор поднимает остриё над точкой */
   position: relative;
   width: var(--icon-map);
   height: var(--icon-map);
@@ -643,9 +633,9 @@ button {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 46px;
-  height: 46px;
-  margin: -23px 0 0 -23px;
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
   pointer-events: none;
   z-index: 1;
 }
