@@ -8,19 +8,21 @@ import MapFilters, { FILTERS } from "./components/MapFilters";
 import { newId, usePlaces, useWallet } from "./store";
 import type { Place } from "./types";
 
-type Tab = "map" | "missions" | "dossier" | "skills";
+type Tab = "map" | "dossier" | "missions";
 
+// Три вкладки, Досье по центру.
 const TABS: { id: Tab; label: string }[] = [
   { id: "map", label: "КАРТА" },
-  { id: "missions", label: "МИССИИ" },
   { id: "dossier", label: "ДОСЬЕ" },
-  { id: "skills", label: "НАВЫКИ" },
+  { id: "missions", label: "МИССИИ" },
 ];
 
 const SOON: Record<Exclude<Tab, "map">, { title: string; text: string }> = {
+  dossier: {
+    title: "Досье",
+    text: "Состояние продуктивности, рейтинг, ближайшие задания, последние события и навыки. Скоро здесь.",
+  },
   missions: { title: "Миссии", text: "Список дел с дедлайнами, звёздами и наградами. Скоро здесь." },
-  dossier: { title: "Досье", text: "Продуктивный профиль, звание и розыск. Скоро здесь." },
-  skills: { title: "Навыки", text: "Здоровье, Карьера, Дом, Финансы, Готовка, Общение. Скоро здесь." },
 };
 
 function distanceKm(a: [number, number], b: [number, number]): number {
