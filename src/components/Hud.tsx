@@ -29,7 +29,7 @@ interface Props {
 export default function Hud({ money, xp, rating, wanted, onEditMoney }: Props) {
   const state = stateFor(rating);
   return (
-    <div className="hud" aria-label={`Розыск ${wanted} из 6, деньги ${money} рублей, ${xp} XP, рейтинг ${rating}`}>
+    <div className="hud" aria-label={`Розыск ${wanted} из 6, деньги ${money} рублей, ${xp} XP, состояние ${stateFor(rating).name}`}>
       <div className="hud-stars">
         {[0, 1, 2, 3, 4, 5].map((i) => (
           <Star key={i} on={i < wanted} />
@@ -44,7 +44,7 @@ export default function Hud({ money, xp, rating, wanted, onEditMoney }: Props) {
         <i className="hud-badge xp">XP</i>
       </div>
       <div className="hud-rank" style={{ color: state.color }}>
-        {state.name} · {rating}
+        {state.name}
       </div>
     </div>
   );
