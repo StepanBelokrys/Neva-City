@@ -377,6 +377,12 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
         <circle cx="15" cy="15" r="2" fill="#fbf6ea" stroke="#1d1622" strokeOpacity=".45" strokeWidth="1" />
       </svg>
       <div className="map-buttons">
+        <button aria-label="Приблизить" onClick={() => mapRef.current?.zoomIn()}>
+          +
+        </button>
+        <button aria-label="Отдалить" onClick={() => mapRef.current?.zoomOut()}>
+          −
+        </button>
         <button aria-label="Где я" onClick={() => startWatch(true)}>
           <img src={iconUrl("player")} alt="" width={26} height={26} />
         </button>
