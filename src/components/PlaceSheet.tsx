@@ -1,4 +1,4 @@
-import { iconUrl } from "../icons";
+import PlaceGlyph from "./PlaceGlyph";
 import { ROUTE_LABELS, yandexRoute, type RouteMode } from "../routes";
 import { PLACE_LABELS, type Place } from "../types";
 import Sheet from "./Sheet";
@@ -20,7 +20,9 @@ export default function PlaceSheet({ place, distanceKm, onClose, onEdit, onDelet
   return (
     <Sheet label="Метка" onClose={onClose}>
       <div className="sheet-head">
-        <img src={iconUrl(place.type)} alt="" className="sheet-icon" />
+        <span className="sheet-icon">
+          <PlaceGlyph type={place.type} size={24} />
+        </span>
         <div className="sheet-title">
           <div className="caption">{PLACE_LABELS[place.type]}</div>
           <h1>{place.name}</h1>

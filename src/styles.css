@@ -138,35 +138,158 @@ button {
   letter-spacing: 0.5px;
 }
 
+/* Метка-капля по эскизу Степана (src/map/pin.ts). */
 .place-marker {
   display: block; /* иначе строчный зазор поднимает остриё над точкой */
   position: relative;
-  width: var(--icon-map);
-  height: var(--icon-map);
+  width: 32px;
+  height: 40px;
   padding: 0;
   border: 0;
   background: none;
   transition: width 0.15s, height 0.15s;
 }
-.place-marker img {
+.pin-svg {
   display: block;
   width: 100%;
   height: 100%;
+  overflow: visible;
   pointer-events: none;
+  filter: drop-shadow(0 2px 2px rgba(20, 22, 40, 0.35));
 }
 .near .place-marker,
-.place-marker.selected {
-  width: var(--icon-map-near);
-  height: var(--icon-map-near);
+.place-pin.selected .place-marker {
+  width: 40px;
+  height: 50px;
 }
 .place-pin.selected {
   z-index: 3;
+}
+/* Кольцо из двух белых дуг вокруг головы, только у выбранной: разрывы сверху и снизу. */
+.pin-ring,
+.pin-ring-shadow {
+  fill: none;
+  stroke-dasharray: 44 17.25;
+  transform-origin: 20px 18px;
+  transform: rotate(-62deg) scale(0.6);
+  opacity: 0;
+  transition: opacity 0.18s, transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+.pin-ring {
+  stroke: var(--pin-ring);
+  stroke-width: 3;
+}
+.pin-ring-shadow {
+  stroke: rgba(30, 34, 60, 0.28);
+  stroke-width: 6;
+}
+.place-pin.selected .pin-ring,
+.place-pin.selected .pin-ring-shadow {
+  opacity: 1;
+  transform: rotate(-62deg) scale(1);
 }
 /* Невидимая зона касания не меньше 44 px */
 .place-marker::after {
   content: "";
   position: absolute;
   inset: -6px;
+}
+
+/* Боковая плашка выбранной метки */
+.pin-card-anchor {
+  z-index: 4;
+  cursor: pointer;
+}
+.pin-card {
+  position: relative;
+  width: min(290px, calc(100vw - 100px));
+  padding: 12px 14px 13px;
+  background: var(--pin-card);
+  border-top: 3px solid var(--pin-accent);
+  color: var(--pin-card-ink);
+  font: 600 14px/1.35 var(--font-sans);
+  box-shadow: 0 6px 18px rgba(20, 22, 40, 0.28);
+  animation: pin-card-in 0.2s ease-out;
+}
+@keyframes pin-card-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+}
+.pin-card-tag {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 3px 7px 2px;
+  background: var(--pin-letter);
+  color: var(--pin-body);
+  font: 700 11px/1 var(--font-display);
+  letter-spacing: 0.6px;
+}
+.pin-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 7px;
+}
+.pin-card-letter {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  background: var(--pin-letter);
+  color: var(--pin-body);
+  font: 700 17px/1 var(--font-display);
+}
+.pin-card-title {
+  margin: 0;
+  color: #fff;
+  font: 700 21px/1.05 var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.2px;
+  overflow-wrap: anywhere;
+}
+.pin-card-tag + .pin-card-head .pin-card-title {
+  padding-right: 44px;
+}
+.pin-card-reward {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.pin-card-plus {
+  color: var(--pin-heart);
+  font-weight: 800;
+  margin-right: -3px;
+}
+.pin-card-note {
+  margin: 4px 0 0;
+}
+.pin-card-foot {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--pin-card-muted);
+  font-size: 12px;
+}
+/* Расстояние под остриём выбранной метки */
+.pin-distance {
+  position: absolute;
+  left: -28px;
+  top: 80px;
+  transform: translateX(-50%);
+  color: #fff;
+  font: 700 15px/1 var(--font-display);
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow:
+    1.5px 0 0 var(--pin-body), -1.5px 0 0 var(--pin-body), 0 1.5px 0 var(--pin-body), 0 -1.5px 0 var(--pin-body),
+    1px 1px 0 var(--pin-body), -1px -1px 0 var(--pin-body), 1px -1px 0 var(--pin-body), -1px 1px 0 var(--pin-body);
 }
 .place-badge {
   position: absolute;
@@ -357,6 +480,10 @@ button {
   width: 44px;
   height: 44px;
   flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--pin-letter);
+  color: var(--pin-body);
 }
 .sheet-title {
   flex: 1;
@@ -465,13 +592,13 @@ button {
   justify-content: center;
   padding: 0;
 }
-.type-grid button img {
-  width: 36px;
-  height: 36px;
+.type-grid button {
+  color: #fff;
 }
 .type-grid button.on {
   border-color: var(--ui-accent);
-  background: #2e3b5c;
+  background: var(--pin-letter);
+  color: var(--pin-body);
 }
 
 /* Заглушки вкладок */
@@ -614,17 +741,12 @@ button {
     0 2px 6px rgba(20, 24, 34, 0.5);
 }
 
-/* Отдаление: метки становятся квадратиками цвета своей категории, как в игре. */
-.far .place-marker:not(.selected) {
-  width: 11px;
-  height: 11px;
-  border: 1.5px solid #15161a;
-  border-radius: 3px;
-  background: var(--c);
-  transform: translateY(50%);
+/* Отдаление: метки мельче, чтобы не закрывали город. */
+.far .place-pin:not(.selected) .place-marker {
+  width: 20px;
+  height: 25px;
 }
-.far .place-marker:not(.selected) img,
-.far .place-marker:not(.selected) .place-badge {
+.far .place-pin:not(.selected) .place-badge {
   display: none;
 }
 
@@ -654,4 +776,13 @@ button {
   text-shadow: 0 0 2px var(--map-label-halo), 0 0 2px var(--map-label-halo), 0 1px 3px var(--map-label-halo);
   pointer-events: none;
   z-index: 1;
+}
+
+/* Пока открыта плашка метки, кнопки карты справа прячутся: плашка ложится на их место. */
+.map-wrap.focused .map-buttons {
+  opacity: 0;
+  pointer-events: none;
+}
+.map-buttons {
+  transition: opacity 0.2s;
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import * as maplibregl from "maplibre-gl";
 import type { StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -9,6 +10,8 @@ import type { Place } from "../types";
 import { Trees } from "./trees";
 import { Districts } from "./districts";
 import { DistrictLabels } from "./districtLabels";
+import { pinSvg } from "./pin";
+import PinCard from "../components/PinCard";
 
 // Vite не знает, где лежит воркер MapLibre 6: даём ему ссылку явно.
 maplibregl.setWorkerUrl(workerUrl);
@@ -39,6 +42,10 @@ interface Props {
   onSelect: (id: string | null) => void;
   onPick: (lat: number, lon: number) => void;
   onLocate?: (lonLat: [number, number]) => void;
+  /** Где я сейчас: для расстояния под выбранной меткой. */
+  me?: [number, number] | null;
+  /** Тап по боковой плашке: открыть шторку метки. */
+  onOpen?: (id: string) => void;
 }
 
 /**
@@ -46,13 +53,12 @@ interface Props {
  * и transform). Никаких своих position/transform/transition на корне, иначе
  * метки съезжают с координат и «плывут» при движении камеры.
  */
-/** Цвет плашки иконки: им же красится квадратик метки при отдалении. */
-const TYPE_COLOR: Record<string, string> = {
-  home: "#5fd7c8", money: "#7fd68a", work: "#5fd7c8", mission: "#f5c84c", story: "#f5c84c",
-  grocery: "#cddcf4", cafe: "#cddcf4", social: "#cddcf4", cooking: "#ffcf9e", health: "#ffffff",
-  gym: "#ff9f94", gift: "#f8c3cb", wish: "#f8c3cb", study: "#d6c8f5",
-};
 const FAR_ZOOM = 14.5;
+/** Где держать выбранную метку на экране: слева, чтобы справа влезла плашка. */
+const FOCUS_X = 60;
+const FOCUS_Y = 0.52;
+/** Радиус «наведения»: метка ближе к прицелу открывает плашку. */
+const HOVER_PX = 30;
 
 function markerEl(place: Place, count: number): { root: HTMLElement; button: HTMLElement } {
   const root = document.createElement("div");
@@ -60,13 +66,8 @@ function markerEl(place: Place, count: number): { root: HTMLElement; button: HTM
   const el = document.createElement("button");
   el.type = "button";
   el.className = "place-marker";
-  el.style.setProperty("--c", TYPE_COLOR[place.type] ?? "#ffffff");
   el.setAttribute("aria-label", place.name);
-  const img = document.createElement("img");
-  img.src = iconUrl(place.type);
-  img.alt = "";
-  img.draggable = false;
-  el.appendChild(img);
+  el.innerHTML = pinSvg(place.type);
   if (count > 0) {
     const b = document.createElement("span");
     b.className = "place-badge";
@@ -75,6 +76,18 @@ function markerEl(place: Place, count: number): { root: HTMLElement; button: HTM
   }
   root.appendChild(el);
   return { root, button: el };
+}
+
+function fmtDistance(km: number): string {
+  return km < 1 ? `${Math.round(km * 1000)} м` : `${km.toFixed(1).replace(".", ",")} км`;
+}
+
+function distanceKm(a: [number, number], b: [number, number]): number {
+  const r = Math.PI / 180;
+  const dLat = (b[1] - a[1]) * r;
+  const dLon = (b[0] - a[0]) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * r) * Math.cos(b[1] * r) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
 }
 
 /** Если тапнули по зданию — точка в центре его контура, иначе null. */
@@ -98,7 +111,7 @@ function buildingCenter(map: maplibregl.Map, point: maplibregl.PointLike): { lat
   return { lng: cx / (3 * a), lat: cy / (3 * a) };
 }
 
-export default function MapView({ places, selectedId, addMode, draft, missionCount, visibleTypes, pickCenterRef, onSelect, onPick, onLocate }: Props) {
+export default function MapView({ places, selectedId, addMode, draft, missionCount, visibleTypes, pickCenterRef, onSelect, onPick, onLocate, me, onOpen }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markers = useRef(new Map<string, { marker: maplibregl.Marker; sig: string }>());
@@ -114,10 +127,25 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
   const [geoError, setGeoError] = useState<string | null>(null);
   const districts = useRef<Districts | null>(null);
   const [area, setArea] = useState<string | null>(null);
+  // Плашка выбранной метки — тоже маркер MapLibre: так она едет вместе с меткой без отставания.
+  const [cardEl] = useState(() => {
+    const el = document.createElement("div");
+    el.className = "pin-card-anchor";
+    // Касания плашки не должны двигать карту, ставить метку или снимать выбор.
+    for (const t of ["mousedown", "touchstart", "pointerdown", "dblclick", "contextmenu"]) el.addEventListener(t, (e) => e.stopPropagation());
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const id = cb.current.selectedId;
+      if (id) cb.current.onOpen?.(id);
+    });
+    return el;
+  });
+  const cardMarker = useRef<maplibregl.Marker | null>(null);
+  const [district, setDistrict] = useState<string | null>(null);
 
   // Свежие колбэки для обработчиков карты, которые вешаются один раз.
-  const cb = useRef({ onSelect, onPick, addMode, onLocate });
-  cb.current = { onSelect, onPick, addMode, onLocate };
+  const cb = useRef({ onSelect, onPick, addMode, onLocate, onOpen, selectedId, places, visibleTypes });
+  cb.current = { onSelect, onPick, addMode, onLocate, onOpen, selectedId, places, visibleTypes };
 
   useEffect(() => {
     const map = new maplibregl.Map({
@@ -163,6 +191,35 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
     map.on("zoom", () => {
       setNear(map.getZoom() >= NEAR_ZOOM);
       setFar(map.getZoom() < FAR_ZOOM);
+    });
+
+    // Наведение прицелом, как в меню карты игры: отпустил карту, и метка рядом с прицелом
+    // открывает свою плашку.
+    let userMove = false;
+    map.on("movestart", (e) => {
+      if ((e as { originalEvent?: Event }).originalEvent) userMove = true;
+    });
+    map.on("moveend", () => {
+      if (!userMove) return;
+      userMove = false;
+      const c = map.getContainer();
+      const cx = c.clientWidth / 2;
+      const cy = c.clientHeight / 2;
+      const { places: list, visibleTypes: vis, selectedId: sel, addMode: adding } = cb.current;
+      if (adding) return;
+      let best: string | null = null;
+      let bestD = HOVER_PX;
+      for (const p of list) {
+        if (vis && !vis.has(p.type)) continue;
+        const pt = map.project([p.lon, p.lat]);
+        // Наводимся на голову метки, она выше острия.
+        const d = Math.hypot(pt.x - cx, pt.y - 28 - cy);
+        if (d < bestD) {
+          bestD = d;
+          best = p.id;
+        }
+      }
+      if (best && best !== sel) cb.current.onSelect(best);
     });
 
     map.on("click", (e) => {
@@ -328,20 +385,30 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(applyFilter, [visibleTypes]);
 
-  // Выбранная метка крупнее и поверх остальных.
+  // Выбранная метка: кольцо, плашка справа, камера ставит её к левому краю.
   useEffect(() => {
     for (const [id, m] of markers.current) {
       m.marker.getElement().classList.toggle("selected", id === selectedId);
     }
     const p = places.find((x) => x.id === selectedId);
     const map = mapRef.current;
-    if (p && map) {
-      const pt = map.project([p.lon, p.lat]);
-      const h = map.getCanvas().clientHeight;
-      // Метка не должна прятаться под шторкой.
-      if (pt.y > h * 0.5 || pt.y < 40) map.easeTo({ center: [p.lon, p.lat], offset: [0, -h * 0.18], duration: 500 });
+    if (!map || !ready) return;
+    if (!p) {
+      cardMarker.current?.remove();
+      setDistrict(null);
+      return;
     }
-  }, [selectedId, places, ready]);
+    if (!cardMarker.current) cardMarker.current = new maplibregl.Marker({ element: cardEl, anchor: "top-left", offset: [28, -76] });
+    cardMarker.current.setLngLat([p.lon, p.lat]).addTo(map);
+    setDistrict(districts.current?.find(p.lon, p.lat)?.name ?? null);
+    const c = map.getContainer();
+    const w = c.clientWidth;
+    const h = c.clientHeight;
+    const pt = map.project([p.lon, p.lat]);
+    if (Math.abs(pt.x - FOCUS_X) > 8 || Math.abs(pt.y - h * FOCUS_Y) > 8)
+      map.easeTo({ center: [p.lon, p.lat], offset: [FOCUS_X - w / 2, h * FOCUS_Y - h / 2], duration: 550 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId, ready]);
 
   // Временная точка, пока заполняется форма новой метки.
   useEffect(() => {
@@ -364,8 +431,10 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
     draftMarker.current.setLngLat([draft.lon, draft.lat]).addTo(map);
   }, [draft]);
 
+  const selected = places.find((x) => x.id === selectedId) ?? null;
+
   return (
-    <div className={`map-wrap${near ? " near" : ""}${far ? " far" : ""}${addMode ? " adding" : ""}`}>
+    <div className={`map-wrap${near ? " near" : ""}${far ? " far" : ""}${addMode ? " adding" : ""}${selected ? " focused" : ""}`}>
       <div ref={box} className="map" />
       {/* Прицел в центре карты, как в меню карты в игре: «+ Метка» ставит метку сюда. */}
       {area && <div className="area-name">{area}</div>}
@@ -401,6 +470,15 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
           {is2d ? "3D" : "2D"}
         </button>
       </div>
+      {selected &&
+        createPortal(
+          <PinCard
+            place={selected}
+            district={district}
+            distance={me ? fmtDistance(distanceKm(me, [selected.lon, selected.lat])) : null}
+          />,
+          cardEl,
+        )}
       {geoError && (
         <div className="toast" role="status" onClick={() => setGeoError(null)}>
           {geoError}

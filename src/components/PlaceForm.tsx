@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { iconUrl } from "../icons";
+import PlaceGlyph from "./PlaceGlyph";
 import { PLACE_LABELS, PLACE_TYPES, type Place, type PlaceType } from "../types";
 import Sheet from "./Sheet";
 
@@ -41,7 +41,7 @@ export default function PlaceForm({ initial, isNew, onSave, onCancel }: Props) {
                 className={t === type ? "on" : ""}
                 onClick={() => setType(t)}
               >
-                <img src={iconUrl(t)} alt="" />
+                <PlaceGlyph type={t} size={24} />
               </button>
             ))}
           </div>

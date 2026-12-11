@@ -32,6 +32,8 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("map");
   const { places, upsert, remove } = usePlaces();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Шторка метки открывается тапом по боковой плашке.
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [addMode, setAddMode] = useState(false);
   const pickCenter = useRef<(() => void) | null>(null);
   const [editing, setEditing] = useState<{ place: Place; isNew: boolean } | null>(null);
@@ -57,13 +59,14 @@ export default function App() {
   const onPick = useCallback((lat: number, lon: number) => {
     setAddMode(false);
     setSelectedId(null);
-    setEditing({ place: { id: newId(), type: "mission", name: "", lat, lon, note: "" }, isNew: true });
+    setEditing({ place: { id: newId(), type: "mission", name: "", lat, lon, note: "", createdAt: Date.now() }, isNew: true });
   }, []);
 
   const onSelect = useCallback(
     (id: string | null) => {
       if (editing) return;
       setSelectedId(id);
+      setDetailsOpen(false);
     },
     [editing],
   );
@@ -97,12 +100,14 @@ export default function App() {
           onSelect={onSelect}
           onPick={onPick}
           onLocate={setMe}
+          me={me}
+          onOpen={() => setDetailsOpen(true)}
         />
 
         <Hud money={money} xp={0} rating={50} wanted={0} onEditMoney={editMoney} />
         <MapFilters active={filter} onChange={setFilter} />
 
-        {!selected && !editing && (
+        {!detailsOpen && !editing && (
           <div className="add-bar">
             {addMode ? (
               <>
@@ -119,15 +124,16 @@ export default function App() {
           </div>
         )}
 
-        {selected && !editing && (
+        {selected && detailsOpen && !editing && (
           <PlaceSheet
             place={selected}
             distanceKm={me ? distanceKm(me, [selected.lon, selected.lat]) : null}
-            onClose={() => setSelectedId(null)}
+            onClose={() => setDetailsOpen(false)}
             onEdit={() => setEditing({ place: selected, isNew: false })}
             onDelete={() => {
               remove(selected.id);
               setSelectedId(null);
+              setDetailsOpen(false);
             }}
           />
         )}

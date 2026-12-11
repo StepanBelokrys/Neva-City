@@ -40,4 +40,6 @@ export interface Place {
   lat: number;
   lon: number;
   note: string;
+  /** Когда поставлена: свежие метки помечены «НОВАЯ». */
+  createdAt?: number;
 }
