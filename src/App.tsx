@@ -9,13 +9,17 @@ import MissionsPage from "./components/MissionsPage";
 import MissionForm from "./components/MissionForm";
 import PassedBanner from "./components/PassedBanner";
 import { Fab } from "./components/ui";
-import { newId, useAchievements, useCustomSkills, useHabits, useMissions, usePlaces, useSettings, useWallet } from "./store";
+import { newId, useAchievements, useCustomSkills, useEvents, useHabits, useMissions, usePlaces, useSettings, useWallet } from "./store";
+import QuickAdd, { type QuickKind } from "./components/QuickAdd";
+import EventForm from "./components/EventForm";
+import { Briefing, EndOfShift } from "./components/Rituals";
+import { addDays } from "./game";
 import SkillForm from "./components/SkillForm";
 import { evaluate, isMet } from "./achievements";
 import HabitForm from "./components/HabitForm";
 import { toggleToday } from "./habits";
 import { isOverdue, summarize, today, xpFor } from "./game";
-import type { CustomSkill, Habit, Mission, Place } from "./types";
+import type { CalEvent, CustomSkill, Habit, Mission, Place } from "./types";
 import { setCustomSkills, skillLabel } from "./skills";
 
 type Tab = "map" | "dossier" | "missions";
@@ -62,7 +66,7 @@ export default function App() {
 
   // ---------- Миссии ----------
   const { missions, upsert: upsertMission, remove: removeMission, loaded: missionsLoaded } = useMissions();
-  const { settings, save: saveSettings } = useSettings();
+  const { settings, save: saveSettings, loaded: settingsLoaded } = useSettings();
   const { habits, upsert: upsertHabit, remove: removeHabit, loaded: habitsLoaded } = useHabits();
   const { customSkills, upsert: upsertSkill, remove: removeSkill } = useCustomSkills();
   // Реестр навыков читают формулы и компоненты: обновляем до расчёта сводки.
@@ -104,6 +108,54 @@ export default function App() {
     [upsertMission],
   );
 
+  // ---------- День: события, быстрый ввод, брифинг и конец смены ----------
+  const { events, upsert: upsertEvent, remove: removeEvent, loaded: eventsLoaded } = useEvents();
+  const [editingEvent, setEditingEvent] = useState<{ event: CalEvent; isNew: boolean } | null>(null);
+  const [quick, setQuick] = useState<QuickKind | null>(null);
+  const [ritual, setRitual] = useState<"briefing" | "shift" | null>(null);
+  const focus = settings.focus?.day === today() ? settings.focus.ids : [];
+
+  // Утром (5–14 ч) первый раз за день — брифинг, вечером (с 19 ч) — конец смены. Только если уже есть дела.
+  useEffect(() => {
+    if (!settingsLoaded || !missionsLoaded || !habitsLoaded || !eventsLoaded || ritual) return;
+    if (!missions.length && !habits.length) return;
+    const h = new Date().getHours();
+    const t = today();
+    if (h >= 5 && h < 14 && settings.briefingDay !== t) setRitual("briefing");
+    else if (h >= 19 && settings.shiftDay !== t) setRitual("shift");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settingsLoaded, missionsLoaded, habitsLoaded, eventsLoaded]);
+
+  const quickMission = useCallback(
+    (p: { title: string; date?: string; time?: string; stars?: 1 | 2 | 3 | 4; skill?: string; placeId?: string }, more: boolean) => {
+      const m: Mission = {
+        id: newId(),
+        title: p.title,
+        stars: p.stars ?? 2,
+        skill: p.skill ?? "home",
+        deadline: p.date,
+        time: p.date ? p.time : undefined,
+        placeId: p.placeId,
+        note: "",
+        done: false,
+        createdAt: today(),
+      };
+      setQuick(null);
+      if (more) setEditingMission({ mission: m, isNew: true });
+      else upsertMission(m);
+    },
+    [upsertMission],
+  );
+  const quickEvent = useCallback(
+    (p: { title: string; date?: string; time?: string; placeId?: string }, more: boolean) => {
+      const e: CalEvent = { id: newId(), title: p.title, date: p.date ?? today(), time: p.time, duration: p.time ? 60 : undefined, placeId: p.placeId, note: "" };
+      setQuick(null);
+      if (more) setEditingEvent({ event: e, isNew: true });
+      else upsertEvent(e);
+    },
+    [upsertEvent],
+  );
+
   // Достижения: новые сразу запоминаются с датой и показываются плашкой сверху.
   const { earned, loaded: achLoaded, add: addAch } = useAchievements();
   const achievements = useMemo(() => evaluate({ missions, habits, places, summary }), [missions, habits, places, summary]);
@@ -118,11 +170,12 @@ export default function App() {
     );
     setAchToast(fresh.length === 1 ? fresh[0].title : `Новых достижений: ${fresh.length}`);
   }, [achievements, earned, achLoaded, missionsLoaded, habitsLoaded, placesLoaded, addAch]);
+  // Плашка ждёт, пока закроют брифинг или конец смены, и висит 3,5 секунды.
   useEffect(() => {
-    if (!achToast) return;
+    if (!achToast || ritual) return;
     const id = setTimeout(() => setAchToast(null), 3500);
     return () => clearTimeout(id);
-  }, [achToast]);
+  }, [achToast, ritual]);
 
   // Заставка висит три секунды, потом «Отменить» уже не нужен.
   useEffect(() => {
@@ -234,7 +287,7 @@ export default function App() {
             settings={settings}
             onToggle={toggleMission}
             onOpen={(m) => setEditingMission({ mission: m, isNew: false })}
-            onAdd={() => newMission()}
+            onAdd={() => setQuick("mission")}
             onAllMissions={() => setTab("missions")}
             onVacation={(on) => saveSettings({ vacation: on })}
             habits={habits}
@@ -243,6 +296,9 @@ export default function App() {
             achievements={achievements}
             earned={earned}
             onAddSkill={() => setEditingSkill({ skill: { id: `s-${newId()}`, name: "", glyph: "book", sphere: "work" }, isNew: true })}
+            focus={focus}
+            onBriefing={() => setRitual("briefing")}
+            onShift={() => setRitual("shift")}
             onOpenSkill={(id) => {
               const sk = customSkills.find((x) => x.id === id);
               if (sk) setEditingSkill({ skill: sk, isNew: false });
@@ -270,7 +326,7 @@ export default function App() {
           </div>
         )}
 
-        {achToast && (
+        {achToast && !ritual && (
           <div className="ach-toast" role="status" aria-live="polite">
             <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
               <path d="M8 3h8l-2 6h-4z" />
@@ -290,11 +346,65 @@ export default function App() {
             evidences={summary.evidences}
             onToggle={toggleMission}
             onOpen={(m) => setEditingMission({ mission: m, isNew: false })}
-            onAdd={() => newMission()}
             habits={habits}
             onToggleHabit={toggleHabit}
             onOpenHabit={openHabit}
             onAddHabit={newHabit}
+            events={events}
+            onOpenEvent={(e) => setEditingEvent({ event: e, isNew: false })}
+            onQuick={setQuick}
+          />
+        )}
+
+        {quick && (
+          <div className="overlay" onClick={(e) => e.target === e.currentTarget && setQuick(null)}>
+            <QuickAdd places={places} initialKind={quick} onMission={quickMission} onEvent={quickEvent} onCancel={() => setQuick(null)} />
+          </div>
+        )}
+
+        {editingEvent && (
+          <div className="overlay" onClick={(e) => e.target === e.currentTarget && setEditingEvent(null)}>
+            <EventForm
+              key={editingEvent.event.id}
+              initial={editingEvent.event}
+              isNew={editingEvent.isNew}
+              places={places}
+              onCancel={() => setEditingEvent(null)}
+              onSave={(ev) => {
+                upsertEvent(ev);
+                setEditingEvent(null);
+              }}
+              onDelete={(ev) => {
+                removeEvent(ev.id);
+                setEditingEvent(null);
+              }}
+            />
+          </div>
+        )}
+
+        {ritual === "briefing" && (
+          <Briefing
+            summary={summary}
+            missions={missions}
+            habits={habits}
+            events={events}
+            focus={focus}
+            onDone={(ids) => {
+              saveSettings({ briefingDay: today(), focus: { day: today(), ids } });
+              setRitual(null);
+              setTab("dossier");
+            }}
+          />
+        )}
+        {ritual === "shift" && (
+          <EndOfShift
+            missions={missions}
+            habits={habits}
+            onMove={(m) => upsertMission({ ...m, deadline: addDays(1) })}
+            onDone={() => {
+              saveSettings({ shiftDay: today() });
+              setRitual(null);
+            }}
           />
         )}
 

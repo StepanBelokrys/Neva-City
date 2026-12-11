@@ -28,6 +28,10 @@ interface Props {
   earned: Record<string, string>;
   onAddSkill: () => void;
   onOpenSkill: (id: string) => void;
+  /** Три главные на сегодня из брифинга. */
+  focus: string[];
+  onBriefing: () => void;
+  onShift: () => void;
 }
 
 const fmt = new Intl.NumberFormat("ru-RU");
@@ -63,6 +67,24 @@ export default function DossierPage(p: Props) {
           <>
             <div className="menu-scrim" onClick={() => setMenu(false)} />
             <div className="menu-pop" role="dialog" aria-label="Меню досье">
+              <button
+                className="menu-item"
+                onClick={() => {
+                  setMenu(false);
+                  p.onBriefing();
+                }}
+              >
+                Брифинг
+              </button>
+              <button
+                className="menu-item"
+                onClick={() => {
+                  setMenu(false);
+                  p.onShift();
+                }}
+              >
+                Конец смены
+              </button>
               <label className="switch-row">
                 <span>
                   <span className="switch-title">Больничный / отпуск</span>
@@ -82,7 +104,7 @@ export default function DossierPage(p: Props) {
   );
 }
 
-function SummaryView({ summary, missions, places, settings, onToggle, onOpen, onAllMissions, habits, onToggleHabit, onOpenHabit }: Props) {
+function SummaryView({ summary, missions, places, settings, onToggle, onOpen, onAllMissions, habits, onToggleHabit, onOpenHabit, focus }: Props) {
   const placeById = useMemo(() => new Map(places.map((x) => [x.id, x])), [places]);
   const byId = useMemo(() => new Map(missions.map((m) => [m.id, m])), [missions]);
   const habitById = useMemo(() => new Map(habits.map((h) => [h.id, h])), [habits]);
@@ -90,7 +112,8 @@ function SummaryView({ summary, missions, places, settings, onToggle, onOpen, on
   const pos = STATES.length - 1 - STATES.indexOf(state); // 0 слева (худшее) … 4 справа (лучшее)
   const ev = summary.evidences;
   const t = today();
-  const upcoming = missions.filter((m) => !m.done && !isOverdue(m, t)).sort(byDeadline).slice(0, TODAY_LIMIT);
+  const pinnedFirst = (a: Mission, b: Mission) => Number(focus.includes(b.id)) - Number(focus.includes(a.id)) || byDeadline(a, b);
+  const upcoming = missions.filter((m) => !m.done && !isOverdue(m, t)).sort(pinnedFirst).slice(0, TODAY_LIMIT);
   const missionEv = ev.filter((e) => e.source === "mission").length;
   const hidden = summary.active - missionEv - upcoming.length;
   // Ежедневки на сегодня: что нужно сделать и что уже отмечено.
@@ -147,12 +170,12 @@ function SummaryView({ summary, missions, places, settings, onToggle, onOpen, on
       <section className="rows" aria-label="Задания">
         {ev.map((e) => {
           const m = byId.get(e.id);
-          if (m) return <MissionCard key={m.id} mission={m} evidence={e} place={m.placeId ? placeById.get(m.placeId) : undefined} onToggle={onToggle} onOpen={onOpen} />;
+          if (m) return <MissionCard key={m.id} mission={m} evidence={e} pinned={focus.includes(m.id)} place={m.placeId ? placeById.get(m.placeId) : undefined} onToggle={onToggle} onOpen={onOpen} />;
           const h = habitById.get(e.id);
           return h ? <HabitEvidenceRow key={h.id} habit={h} evidence={e} onToggle={onToggleHabit} onOpen={onOpenHabit} /> : null;
         })}
         {upcoming.map((m) => (
-          <MissionCard key={m.id} mission={m} place={m.placeId ? placeById.get(m.placeId) : undefined} onToggle={onToggle} onOpen={onOpen} />
+          <MissionCard key={m.id} mission={m} pinned={focus.includes(m.id)} place={m.placeId ? placeById.get(m.placeId) : undefined} onToggle={onToggle} onOpen={onOpen} />
         ))}
         {!ev.length && !upcoming.length && <p className="empty">Заданий нет. Нажми «+», и досье оживёт.</p>}
       </section>

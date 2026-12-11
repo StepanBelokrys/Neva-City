@@ -1490,3 +1490,342 @@ button.skill {
   font: 700 15px/1.25 var(--font-sans);
   color: #fff;
 }
+
+/* ---------- День: быстрый ввод, лента, брифинг, конец смены ---------- */
+.texttabs {
+  gap: 18px;
+}
+.form.quick {
+  gap: var(--space-3);
+}
+.quick-input {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 2px solid var(--ui-accent);
+  border-radius: 0;
+  background: none;
+  color: #fff;
+  font: 600 18px/1.3 var(--font-sans);
+}
+.quick-input:focus {
+  outline: none;
+}
+.quick-input::placeholder {
+  color: #4f5a76;
+  font-weight: 500;
+}
+.quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 28px;
+  align-items: center;
+}
+.qchip {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(240, 122, 169, 0.14);
+  color: #ffc1d8;
+  font: 600 13px/1 var(--font-sans);
+}
+.qchip .tier-stars {
+  color: var(--icon-yellow);
+}
+.quick-hint {
+  font: 500 13px var(--font-sans);
+  color: var(--ui-muted);
+}
+.btn[disabled] {
+  opacity: 0.4;
+}
+.field-row {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 12px;
+  align-items: end;
+}
+.pill-grid button[disabled] {
+  opacity: 0.35;
+}
+
+.day-nav {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  margin: 6px -12px 0;
+}
+.day-nav .icon-btn {
+  margin: 0;
+}
+.day-title {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  font: 600 18px/1 var(--font-display);
+  letter-spacing: 0.5px;
+  color: #fff;
+  text-transform: uppercase;
+}
+.day .habit-strip {
+  margin-top: 12px;
+}
+.day-allday {
+  margin-top: 16px;
+}
+button.mrow.event {
+  width: 100%;
+  grid-template-columns: 28px minmax(0, 1fr);
+  border-left: 0;
+  border-right: 0;
+  border-bottom: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.ev-ring {
+  width: 14px;
+  height: 14px;
+  justify-self: center;
+  border-radius: 50%;
+  border: 2.5px solid var(--icon-blue);
+}
+.timeline {
+  position: relative;
+  margin-top: 20px;
+  padding-bottom: 8px;
+}
+.tl-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 48px 28px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  min-height: 60px;
+}
+.tl-item::before {
+  content: "";
+  position: absolute;
+  left: 71px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #222b40;
+}
+.tl-time {
+  align-self: center;
+  font: 600 15px/1.1 var(--font-display);
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.tl-time small {
+  display: block;
+  margin-top: 3px;
+  font: 500 12px var(--font-sans);
+  color: var(--ui-muted);
+}
+.tl-dot {
+  position: relative;
+  z-index: 1;
+  justify-self: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tl-dot.event {
+  width: 16px;
+  height: 16px;
+  background: var(--ui-bar);
+  border: 3px solid var(--icon-blue);
+}
+.tl-dot.mission {
+  background: #1d2538;
+  color: var(--ui-muted);
+  box-shadow: 0 0 0 3px var(--ui-bar);
+}
+.tl-body {
+  min-width: 0;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.tl-item.done .mrow-title {
+  color: var(--ui-muted);
+  text-decoration: line-through;
+}
+.tl-now {
+  position: relative;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  height: 22px;
+}
+.tl-now span {
+  font: 600 12px/1 var(--font-display);
+  color: var(--ui-accent);
+}
+.tl-now i {
+  height: 2px;
+  margin-left: 14px;
+  background: var(--ui-accent);
+  border-radius: 1px;
+  box-shadow: 0 0 8px rgba(240, 122, 169, 0.6);
+}
+.tl-now i::before {
+  content: "";
+  display: block;
+  width: 10px;
+  height: 10px;
+  margin: -4px 0 0 -5px;
+  border-radius: 50%;
+  background: var(--ui-accent);
+}
+.mrow.pinned .mrow-glyph {
+  color: var(--ui-accent);
+}
+.mrow.pinned .mrow-title::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 8px;
+  vertical-align: 3px;
+  border-radius: 50%;
+  background: var(--ui-accent);
+}
+.menu-item {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 1px solid var(--ui-rule);
+  background: none;
+  text-align: left;
+  font: 700 15px var(--font-sans);
+  color: #fff;
+}
+
+/* Брифинг и конец смены: на весь экран поверх вкладок */
+.ritual {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  background: var(--ui-bar);
+  animation: passed-in 0.25s ease-out;
+}
+.ritual-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: calc(env(safe-area-inset-top) + 28px) 20px 24px;
+}
+.ritual-kicker {
+  font: 500 14px var(--font-sans);
+  color: var(--ui-muted);
+  text-transform: capitalize;
+}
+.ritual-title {
+  margin: 6px 0 0;
+  font: 600 44px/1 var(--font-display);
+  letter-spacing: 1px;
+  color: #fff;
+}
+.ritual-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 14px 0 26px;
+  font: 600 18px/1 var(--font-display);
+  letter-spacing: 0.5px;
+}
+.ritual .overline {
+  margin-top: 26px;
+}
+.ritual .rows {
+  margin-top: 10px;
+}
+.ritual-note {
+  margin: 16px 0 0;
+  font: 500 14px var(--font-sans);
+  color: var(--ui-muted);
+}
+.ritual-actions {
+  padding: 12px 20px calc(env(safe-area-inset-bottom) + 20px);
+}
+.ritual-actions .btn {
+  width: 100%;
+  min-height: 52px;
+}
+.pick {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 28px;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--ui-rule);
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.pick-main {
+  min-width: 0;
+}
+.pick.on .mrow-glyph {
+  color: var(--ui-accent);
+}
+.brief-time {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 52px;
+  border-top: 1px solid var(--ui-rule);
+}
+.brief-time .mrow-glyph {
+  justify-self: start;
+}
+.move-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+.shift-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 22px;
+}
+.shift-stats div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.shift-stats b {
+  font: 600 32px/1 var(--font-display);
+  color: #fff;
+}
+.shift-stats span {
+  font: 500 13px var(--font-sans);
+  color: var(--ui-muted);
+}
+@media (max-width: 375px) {
+  .texttabs {
+    gap: 13px;
+  }
+  .texttabs button {
+    letter-spacing: 0.6px;
+  }
+}

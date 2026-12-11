@@ -9,6 +9,8 @@ interface Props {
   evidence?: Evidence;
   onToggle: (m: Mission) => void;
   onOpen: (m: Mission) => void;
+  /** Одна из трёх главных на сегодня (из брифинга). */
+  pinned?: boolean;
 }
 
 /**
@@ -16,10 +18,10 @@ interface Props {
  * название, одна серая строка подробностей, справа кружок выполнения.
  * Награда XP в списке не показывается: она видна в форме и в заставке «Миссия пройдена».
  */
-export default function MissionCard({ mission: m, place, evidence: ev, onToggle, onOpen }: Props) {
+export default function MissionCard({ mission: m, place, evidence: ev, onToggle, onOpen, pinned }: Props) {
   const dl = deadlineLabel(m);
   return (
-    <article className={`mrow${ev ? " ev" : ""}${m.done ? " done" : ""}`}>
+    <article className={`mrow${ev ? " ev" : ""}${m.done ? " done" : ""}${pinned ? " pinned" : ""}`}>
       <span className={ev ? "ev-dot" : "mrow-glyph"} aria-hidden="true">
         {ev ? <SphereGlyph sphere={ev.sphere} size={15} /> : <SkillGlyph skill={m.skill} />}
       </span>
@@ -38,7 +40,10 @@ export default function MissionCard({ mission: m, place, evidence: ev, onToggle,
               {dl.text && (
                 <>
                   <span className="dot">·</span>
-                  <b className={dl.tone}>{dl.text}</b>
+                  <b className={dl.tone}>
+                    {dl.text}
+                    {m.time && !m.done ? ` ${m.time}` : ""}
+                  </b>
                 </>
               )}
               {place && (

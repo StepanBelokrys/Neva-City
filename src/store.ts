@@ -1,6 +1,6 @@
 import { get, set } from "idb-keyval";
 import { useCallback, useEffect, useState } from "react";
-import type { CustomSkill, Habit, Mission, Place, Settings } from "./types";
+import type { CalEvent, CustomSkill, Habit, Mission, Place, Settings } from "./types";
 
 const PLACES_KEY = "places";
 const MISSIONS_KEY = "missions";
@@ -8,6 +8,7 @@ const SETTINGS_KEY = "settings";
 const HABITS_KEY = "habits";
 const SKILLS_KEY = "skills";
 const ACH_KEY = "achievements";
+const EVENTS_KEY = "events";
 
 export function newId(): string {
   return crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -60,6 +61,11 @@ export function useHabits() {
   return { habits: items, loaded, upsert, remove };
 }
 
+export function useEvents() {
+  const { items, loaded, upsert, remove } = useList<CalEvent>(EVENTS_KEY, "события");
+  return { events: items, loaded, upsert, remove };
+}
+
 export function useCustomSkills() {
   const { items, loaded, upsert, remove } = useList<CustomSkill>(SKILLS_KEY, "навыки");
   return { customSkills: items, loaded, upsert, remove };
@@ -88,10 +94,12 @@ export function useAchievements() {
 
 export function useSettings() {
   const [settings, setSettings] = useState<Settings>({ vacation: false });
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     get<Settings>(SETTINGS_KEY)
       .then((v) => v && setSettings((s) => ({ ...s, ...v })))
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoaded(true));
   }, []);
   const save = useCallback((patch: Partial<Settings>) => {
     setSettings((s) => {
@@ -100,7 +108,7 @@ export function useSettings() {
       return next;
     });
   }, []);
-  return { settings, save };
+  return { settings, save, loaded };
 }
 
 const WALLET_KEY = "wallet";

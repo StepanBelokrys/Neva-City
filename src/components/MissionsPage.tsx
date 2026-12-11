@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 import { byDeadline, type Evidence } from "../game";
 import { dueToday } from "../habits";
-import type { Habit, Mission, Place } from "../types";
+import type { CalEvent, Habit, Mission, Place } from "../types";
+import DayView from "./DayView";
 import { HabitsGrid } from "./Habits";
 import MissionCard from "./MissionCard";
 import { Fab, TextTabs } from "./ui";
 
-type Seg = "active" | "habits" | "done";
+type Seg = "day" | "active" | "habits" | "done";
 
 interface Props {
   missions: Mission[];
@@ -15,17 +16,20 @@ interface Props {
   evidences: Evidence[];
   onToggle: (m: Mission) => void;
   onOpen: (m: Mission) => void;
-  onAdd: () => void;
   onToggleHabit: (h: Habit) => void;
   onOpenHabit: (h: Habit) => void;
   onAddHabit: () => void;
+  events: CalEvent[];
+  onOpenEvent: (e: CalEvent) => void;
+  /** Быстрый ввод: на ленте дня по умолчанию событие, иначе миссия. */
+  onQuick: (kind: "mission" | "event") => void;
 }
 
 /**
  * Вкладка МИССИИ: «Миссии / Ежедневки / Пройдено».
  * Просроченные миссии стоят первыми как улики, отдельная вкладка для них не нужна.
  */
-export default function MissionsPage({ missions, habits, places, evidences, onToggle, onOpen, onAdd, onToggleHabit, onOpenHabit, onAddHabit }: Props) {
+export default function MissionsPage({ missions, habits, places, evidences, onToggle, onOpen, onToggleHabit, onOpenHabit, onAddHabit, events, onOpenEvent, onQuick }: Props) {
   const [seg, setSeg] = useState<Seg>("active");
   const placeById = useMemo(() => new Map(places.map((p) => [p.id, p])), [places]);
   const evById = useMemo(() => new Map(evidences.map((e) => [e.id, e])), [evidences]);
@@ -50,6 +54,7 @@ export default function MissionsPage({ missions, habits, places, evidences, onTo
           value={seg}
           onChange={setSeg}
           tabs={[
+            { id: "day", label: "ДЕНЬ" },
             { id: "active", label: "МИССИИ", count: active.length },
             { id: "habits", label: "ЕЖЕДНЕВКИ", count: dueHabits, hot: true },
             { id: "done", label: "ПРОЙДЕНО", count: done.length },
@@ -57,7 +62,20 @@ export default function MissionsPage({ missions, habits, places, evidences, onTo
         />
       </div>
 
-      {seg === "habits" ? (
+      {seg === "day" ? (
+        <DayView
+          missions={missions}
+          habits={habits}
+          events={events}
+          places={places}
+          evidences={evidences}
+          onToggle={onToggle}
+          onOpen={onOpen}
+          onToggleHabit={onToggleHabit}
+          onOpenHabit={onOpenHabit}
+          onOpenEvent={onOpenEvent}
+        />
+      ) : seg === "habits" ? (
         <HabitsGrid habits={habits} onToggle={onToggleHabit} onOpen={onOpenHabit} />
       ) : (
         <div className="rows">
@@ -72,7 +90,10 @@ export default function MissionsPage({ missions, habits, places, evidences, onTo
       )}
 
       <div className="page-fab">
-        <Fab label={seg === "habits" ? "Новая ежедневка" : "Новая миссия"} onClick={seg === "habits" ? onAddHabit : onAdd} />
+        <Fab
+          label={seg === "habits" ? "Новая ежедневка" : seg === "day" ? "Новое событие или миссия" : "Новая миссия"}
+          onClick={seg === "habits" ? onAddHabit : () => onQuick(seg === "day" ? "event" : "mission")}
+        />
       </div>
     </section>
   );

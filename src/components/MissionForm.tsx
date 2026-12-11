@@ -39,6 +39,7 @@ export default function MissionForm({ initial, isNew, places, onSave, onCancel, 
   const [due, setDue] = useState<DueMode>(dueModeOf(initial.deadline));
   const [date, setDate] = useState(initial.deadline ?? addDays(2));
   const [placeId, setPlaceId] = useState(initial.placeId ?? "");
+  const [time, setTime] = useState(initial.time ?? "");
   const [note, setNote] = useState(initial.note);
 
   function deadline(): string | undefined {
@@ -52,7 +53,8 @@ export default function MissionForm({ initial, isNew, places, onSave, onCancel, 
     e.preventDefault();
     const t = title.trim();
     if (!t) return;
-    onSave({ ...initial, title: t, stars, skill, deadline: deadline(), placeId: placeId || undefined, note: note.trim() });
+    const dl = deadline();
+    onSave({ ...initial, title: t, stars, skill, deadline: dl, time: dl && time ? time : undefined, placeId: placeId || undefined, note: note.trim() });
   }
 
   return (
@@ -106,6 +108,9 @@ export default function MissionForm({ initial, isNew, places, onSave, onCancel, 
           </div>
           {due === "date" && (
             <input className="date-input" type="date" value={date} min={today()} onChange={(e) => setDate(e.target.value)} aria-label="Дата срока" />
+          )}
+          {due !== "none" && (
+            <input className="date-input" type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Время, необязательно" />
           )}
         </div>
 

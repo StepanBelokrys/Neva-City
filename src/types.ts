@@ -82,6 +82,8 @@ export interface Mission {
   placeId?: string;
   note: string;
   done: boolean;
+  /** Время в день срока, "HH:MM": тогда миссия стоит на ленте дня. */
+  time?: string;
   /** День выполнения, "YYYY-MM-DD". */
   doneAt?: string;
   /** Время выполнения для сортировки журнала. */
@@ -92,6 +94,25 @@ export interface Mission {
 export interface Settings {
   /** Больничный или отпуск: штрафы и розыск заморожены. */
   vacation: boolean;
+  /** День, когда последний раз показан утренний брифинг. */
+  briefingDay?: string;
+  /** День, когда закрыта смена (вечерний итог). */
+  shiftDay?: string;
+  /** Три главные миссии дня из брифинга. */
+  focus?: { day: string; ids: string[] };
+}
+
+/** Событие календаря: встреча, запись, поезд. Без XP и улик, просто стоит на ленте дня. */
+export interface CalEvent {
+  id: string;
+  title: string;
+  date: string;
+  /** "HH:MM"; без времени — на весь день. */
+  time?: string;
+  /** Минуты. */
+  duration?: number;
+  placeId?: string;
+  note: string;
 }
 
 /** Частота ежедневки. Дни недели: 0 = понедельник … 6 = воскресенье. */
