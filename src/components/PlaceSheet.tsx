@@ -55,7 +55,7 @@ export default function PlaceSheet({ place, distanceKm, onClose, onEdit, onDelet
               <MissionCard
                 key={m.id}
                 mission={m}
-                evidence={evidences.find((e) => e.missionId === m.id)}
+                evidence={evidences.find((e) => e.id === m.id)}
                 onToggle={onToggleMission}
                 onOpen={onOpenMission}
               />

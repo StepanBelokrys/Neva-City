@@ -1,10 +1,11 @@
 import { get, set } from "idb-keyval";
 import { useCallback, useEffect, useState } from "react";
-import type { Mission, Place, Settings } from "./types";
+import type { Habit, Mission, Place, Settings } from "./types";
 
 const PLACES_KEY = "places";
 const MISSIONS_KEY = "missions";
 const SETTINGS_KEY = "settings";
+const HABITS_KEY = "habits";
 
 export function newId(): string {
   return crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -50,6 +51,11 @@ export function usePlaces() {
 export function useMissions() {
   const { items, loaded, upsert, remove, commit } = useList<Mission>(MISSIONS_KEY, "миссии");
   return { missions: items, loaded, upsert, remove, commit };
+}
+
+export function useHabits() {
+  const { items, loaded, upsert, remove } = useList<Habit>(HABITS_KEY, "ежедневки");
+  return { habits: items, loaded, upsert, remove };
 }
 
 export function useSettings() {

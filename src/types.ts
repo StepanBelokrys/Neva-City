@@ -91,3 +91,18 @@ export interface Settings {
   /** Больничный или отпуск: штрафы и розыск заморожены. */
   vacation: boolean;
 }
+
+/** Частота ежедневки. Дни недели: 0 = понедельник … 6 = воскресенье. */
+export type HabitFreq = { type: "daily" } | { type: "days"; days: number[] } | { type: "weekly"; times: number };
+
+export interface Habit {
+  id: string;
+  title: string;
+  skill: Skill;
+  /** Полезная: отмечаешь, когда сделал. Вредная: отмечаешь, когда сорвался. */
+  kind: "good" | "bad";
+  freq: HabitFreq;
+  /** Дни "YYYY-MM-DD": для полезной — выполнено, для вредной — срыв. */
+  log: string[];
+  createdAt: string;
+}

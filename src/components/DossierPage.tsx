@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { SPHERE_LABELS, byDeadline, isOverdue, levelFor, today, type Summary } from "../game";
 import { STATES, stateFor } from "../productivity";
-import { SKILLS, SKILL_LABELS, type Mission, type Place, type Settings } from "../types";
+import { doneOn, dueToday, isScheduled } from "../habits";
+import { SKILLS, SKILL_LABELS, type Habit, type Mission, type Place, type Settings } from "../types";
+import { HabitCircle, HabitEvidenceRow } from "./Habits";
 import MissionCard from "./MissionCard";
 import { Fab, SkillGlyph, SphereGlyph, TextTabs, WantedStars, faceUrl, plural } from "./ui";
 
@@ -17,6 +19,9 @@ interface Props {
   onAdd: () => void;
   onAllMissions: () => void;
   onVacation: (on: boolean) => void;
+  habits: Habit[];
+  onToggleHabit: (h: Habit) => void;
+  onOpenHabit: (h: Habit) => void;
 }
 
 const fmt = new Intl.NumberFormat("ru-RU");
@@ -73,15 +78,19 @@ export default function DossierPage(p: Props) {
   );
 }
 
-function SummaryView({ summary, missions, places, settings, onToggle, onOpen, onAllMissions }: Props) {
+function SummaryView({ summary, missions, places, settings, onToggle, onOpen, onAllMissions, habits, onToggleHabit, onOpenHabit }: Props) {
   const placeById = useMemo(() => new Map(places.map((x) => [x.id, x])), [places]);
   const byId = useMemo(() => new Map(missions.map((m) => [m.id, m])), [missions]);
+  const habitById = useMemo(() => new Map(habits.map((h) => [h.id, h])), [habits]);
   const state = stateFor(summary.rating);
   const pos = STATES.length - 1 - STATES.indexOf(state); // 0 слева (худшее) … 4 справа (лучшее)
   const ev = summary.evidences;
   const t = today();
   const upcoming = missions.filter((m) => !m.done && !isOverdue(m, t)).sort(byDeadline).slice(0, TODAY_LIMIT);
-  const hidden = summary.active - ev.length - upcoming.length;
+  const missionEv = ev.filter((e) => e.source === "mission").length;
+  const hidden = summary.active - missionEv - upcoming.length;
+  // Ежедневки на сегодня: что нужно сделать и что уже отмечено.
+  const todayHabits = habits.filter((h) => h.kind === "good" && (dueToday(h, t) || (doneOn(h, t) && (h.freq.type === "weekly" || isScheduled(h, t)))));
 
   return (
     <>
@@ -90,9 +99,15 @@ function SummaryView({ summary, missions, places, settings, onToggle, onOpen, on
         {ev.length > 0 && (
           <div className="ev-row" aria-label={`Улик: ${ev.length}`}>
             {ev.map((e) => {
-              const m = byId.get(e.missionId);
+              const m = byId.get(e.id);
+              const h = habitById.get(e.id);
               return (
-                <button key={e.missionId} className="ev-hit" aria-label={`Улика: ${SPHERE_LABELS[e.sphere]}, ${m?.title ?? ""}`} onClick={() => m && onOpen(m)}>
+                <button
+                  key={e.id}
+                  className="ev-hit"
+                  aria-label={`Улика: ${SPHERE_LABELS[e.sphere]}, ${m?.title ?? h?.title ?? ""}`}
+                  onClick={() => (m ? onOpen(m) : h && onOpenHabit(h))}
+                >
                   <span className="ev-dot small">
                     <SphereGlyph sphere={e.sphere} size={14} />
                   </span>
@@ -117,10 +132,20 @@ function SummaryView({ summary, missions, places, settings, onToggle, onOpen, on
         </div>
       </section>
 
+      {todayHabits.length > 0 && (
+        <section className="habit-strip" aria-label="Ежедневки на сегодня">
+          {todayHabits.map((h) => (
+            <HabitCircle key={h.id} habit={h} size="small" onToggle={onToggleHabit} onOpen={onOpenHabit} />
+          ))}
+        </section>
+      )}
+
       <section className="rows" aria-label="Задания">
         {ev.map((e) => {
-          const m = byId.get(e.missionId);
-          return m ? <MissionCard key={m.id} mission={m} evidence={e} place={m.placeId ? placeById.get(m.placeId) : undefined} onToggle={onToggle} onOpen={onOpen} /> : null;
+          const m = byId.get(e.id);
+          if (m) return <MissionCard key={m.id} mission={m} evidence={e} place={m.placeId ? placeById.get(m.placeId) : undefined} onToggle={onToggle} onOpen={onOpen} />;
+          const h = habitById.get(e.id);
+          return h ? <HabitEvidenceRow key={h.id} habit={h} evidence={e} onToggle={onToggleHabit} onOpen={onOpenHabit} /> : null;
         })}
         {upcoming.map((m) => (
           <MissionCard key={m.id} mission={m} place={m.placeId ? placeById.get(m.placeId) : undefined} onToggle={onToggle} onOpen={onOpen} />

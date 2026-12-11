@@ -9,9 +9,11 @@ import MissionsPage from "./components/MissionsPage";
 import MissionForm from "./components/MissionForm";
 import PassedBanner from "./components/PassedBanner";
 import { Fab } from "./components/ui";
-import { newId, useMissions, usePlaces, useSettings, useWallet } from "./store";
+import { newId, useHabits, useMissions, usePlaces, useSettings, useWallet } from "./store";
+import HabitForm from "./components/HabitForm";
+import { toggleToday } from "./habits";
 import { isOverdue, summarize, today, xpFor } from "./game";
-import { SKILL_LABELS, type Mission, type Place } from "./types";
+import { SKILL_LABELS, type Habit, type Mission, type Place } from "./types";
 
 type Tab = "map" | "dossier" | "missions";
 
@@ -58,7 +60,15 @@ export default function App() {
   // ---------- Миссии ----------
   const { missions, upsert: upsertMission, remove: removeMission } = useMissions();
   const { settings, save: saveSettings } = useSettings();
-  const summary = useMemo(() => summarize(missions, settings.vacation), [missions, settings.vacation]);
+  const { habits, upsert: upsertHabit, remove: removeHabit } = useHabits();
+  const summary = useMemo(() => summarize(missions, habits, settings.vacation), [missions, habits, settings.vacation]);
+  const [editingHabit, setEditingHabit] = useState<{ habit: Habit; isNew: boolean } | null>(null);
+  const toggleHabit = useCallback((h: Habit) => upsertHabit(toggleToday(h)), [upsertHabit]);
+  const openHabit = useCallback((h: Habit) => setEditingHabit({ habit: h, isNew: false }), []);
+  const newHabit = useCallback(
+    () => setEditingHabit({ habit: { id: newId(), title: "", skill: "health", kind: "good", freq: { type: "daily" }, log: [], createdAt: today() }, isNew: true }),
+    [],
+  );
   const [editingMission, setEditingMission] = useState<{ mission: Mission; isNew: boolean } | null>(null);
   const [passed, setPassed] = useState<{ before: Mission; xp: number; cleared: boolean } | null>(null);
 
@@ -200,6 +210,9 @@ export default function App() {
             onAdd={() => newMission()}
             onAllMissions={() => setTab("missions")}
             onVacation={(on) => saveSettings({ vacation: on })}
+            habits={habits}
+            onToggleHabit={toggleHabit}
+            onOpenHabit={openHabit}
           />
         )}
 
@@ -211,7 +224,30 @@ export default function App() {
             onToggle={toggleMission}
             onOpen={(m) => setEditingMission({ mission: m, isNew: false })}
             onAdd={() => newMission()}
+            habits={habits}
+            onToggleHabit={toggleHabit}
+            onOpenHabit={openHabit}
+            onAddHabit={newHabit}
           />
+        )}
+
+        {editingHabit && (
+          <div className="overlay" onClick={(e) => e.target === e.currentTarget && setEditingHabit(null)}>
+            <HabitForm
+              key={editingHabit.habit.id}
+              initial={editingHabit.habit}
+              isNew={editingHabit.isNew}
+              onCancel={() => setEditingHabit(null)}
+              onSave={(h) => {
+                upsertHabit(h);
+                setEditingHabit(null);
+              }}
+              onDelete={(h) => {
+                removeHabit(h.id);
+                setEditingHabit(null);
+              }}
+            />
+          </div>
         )}
 
         {editingMission && (

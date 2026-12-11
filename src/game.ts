@@ -1,4 +1,5 @@
-import { SKILLS, type Mission, type Skill, type Stars } from "./types";
+import { HABIT_XP, habitState } from "./habits";
+import { SKILLS, type Habit, type Mission, type Skill, type Stars } from "./types";
 
 /**
  * Игровые формулы Нева Сити (перенесены из reference/prototype.html).
@@ -116,7 +117,9 @@ function hash(s: string): number {
 }
 
 export interface Evidence {
-  missionId: string;
+  /** id миссии или ежедневки, от которой улика. */
+  id: string;
+  source: "mission" | "habit";
   sphere: Sphere;
   joke: string;
   /** Сколько звёзд розыска даёт: 2 за миссии от 3 звёзд. */
@@ -128,12 +131,20 @@ export function evidenceFor(m: Mission, t = today()): Evidence {
   const sphere = SPHERE_OF[m.skill] ?? "home";
   const list = JOKES[sphere];
   return {
-    missionId: m.id,
+    id: m.id,
+    source: "mission",
     sphere,
     joke: list[hash(m.id) % list.length],
     weight: starsOf(m) >= 3 ? 2 : 1,
     daysLate: dayNum(t) - dayNum(m.deadline ?? t),
   };
+}
+
+/** Улика от сорванной серии ежедневки: одна звезда, снимается выполнением сегодня. */
+export function habitEvidence(h: Habit, daysLate: number): Evidence {
+  const sphere = SPHERE_OF[h.skill] ?? "home";
+  const list = JOKES[sphere];
+  return { id: h.id, source: "habit", sphere, joke: list[hash(h.id) % list.length], weight: 1, daysLate };
 }
 
 // ---------- Сводка ----------
@@ -153,7 +164,7 @@ export interface Summary {
   streak: number;
 }
 
-export function summarize(missions: Mission[], vacation: boolean, t = today()): Summary {
+export function summarize(missions: Mission[], habits: Habit[], vacation: boolean, t = today()): Summary {
   const tn = dayNum(t);
   let rating = 50;
   let wanted = 0;
@@ -187,6 +198,29 @@ export function summarize(missions: Mission[], vacation: boolean, t = today()): 
       }
     }
   }
+
+  // Ежедневки: +5 XP навыку за отметку, по полбалла рейтинга за отметку за 14 дней (не больше +10),
+  // сорванная серия — улика как у мелкого дела.
+  let habitGain = 0;
+  for (const h of habits) {
+    if (h.kind === "good") {
+      for (const d of h.log) {
+        if (h.skill in xpBySkill) xpBySkill[h.skill] += HABIT_XP;
+        if (tn - dayNum(d) <= 13) habitGain += 0.5;
+        days.add(d);
+      }
+      const st = habitState(h, t);
+      if (st.broken) {
+        const ev = habitEvidence(h, st.daysLate);
+        evidences.push(ev);
+        if (!vacation) {
+          rating -= 2 + Math.min(st.daysLate, 7);
+          wanted += 1;
+        }
+      }
+    }
+  }
+  rating += Math.min(10, Math.floor(habitGain));
 
   // Самые старые улики первыми: их снимать в первую очередь.
   evidences.sort((a, b) => b.daysLate - a.daysLate);
