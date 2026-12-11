@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { FREQ_DAYS } from "../habits";
-import { SKILLS, SKILL_LABELS, type Habit, type HabitFreq, type Skill } from "../types";
+import { type Habit, type HabitFreq, type Skill } from "../types";
 import Sheet from "./Sheet";
+import { allSkills } from "../skills";
 
 interface Props {
   initial: Habit;
@@ -80,7 +81,7 @@ export default function HabitForm({ initial, isNew, onSave, onCancel, onDelete }
         <div className="field">
           <span className="caption">Навык</span>
           <div className="pill-grid three" role="radiogroup" aria-label="Навык">
-            {SKILLS.map((k) => radio(k, skill, setSkill, SKILL_LABELS[k]))}
+            {allSkills().map((k) => radio(k.id, skill, setSkill, k.name))}
           </div>
         </div>
 

@@ -1,5 +1,6 @@
 import { HABIT_XP, habitState } from "./habits";
-import { SKILLS, type Habit, type Mission, type Skill, type Stars } from "./types";
+import { allSkills, skillInfo } from "./skills";
+import type { Habit, Mission, Skill, Stars } from "./types";
 
 /**
  * Игровые формулы Нева Сити (перенесены из reference/prototype.html).
@@ -72,14 +73,6 @@ export const SPHERE_LABELS: Record<Sphere, string> = {
   money: "Деньги",
 };
 
-const SPHERE_OF: Record<Skill, Sphere> = {
-  career: "work",
-  home: "home",
-  cook: "home",
-  social: "love",
-  health: "health",
-  money: "money",
-};
 
 /** Подписи улик: чем тебя «опознали». Выбираются по id миссии, чтобы не прыгали. */
 const JOKES: Record<Sphere, string[]> = {
@@ -128,7 +121,7 @@ export interface Evidence {
 }
 
 export function evidenceFor(m: Mission, t = today()): Evidence {
-  const sphere = SPHERE_OF[m.skill] ?? "home";
+  const sphere: Sphere = skillInfo(m.skill).sphere;
   const list = JOKES[sphere];
   return {
     id: m.id,
@@ -142,7 +135,7 @@ export function evidenceFor(m: Mission, t = today()): Evidence {
 
 /** Улика от сорванной серии ежедневки: одна звезда, снимается выполнением сегодня. */
 export function habitEvidence(h: Habit, daysLate: number): Evidence {
-  const sphere = SPHERE_OF[h.skill] ?? "home";
+  const sphere: Sphere = skillInfo(h.skill).sphere;
   const list = JOKES[sphere];
   return { id: h.id, source: "habit", sphere, joke: list[hash(h.id) % list.length], weight: 1, daysLate };
 }
@@ -171,7 +164,7 @@ export function summarize(missions: Mission[], habits: Habit[], vacation: boolea
   let active = 0;
   let overdue = 0;
   let doneWeek = 0;
-  const xpBySkill = Object.fromEntries(SKILLS.map((s) => [s, 0])) as Record<Skill, number>;
+  const xpBySkill: Record<Skill, number> = Object.fromEntries(allSkills().map((s) => [s.id, 0]));
   const days = new Set<string>();
   const evidences: Evidence[] = [];
 
@@ -179,7 +172,7 @@ export function summarize(missions: Mission[], habits: Habit[], vacation: boolea
     const s = starsOf(m);
     if (m.done && m.doneAt) {
       const late = isLate(m);
-      if (m.skill in xpBySkill) xpBySkill[m.skill] += xpFor(m, t);
+      xpBySkill[m.skill] = (xpBySkill[m.skill] ?? 0) + xpFor(m, t);
       const gain = late ? Math.ceil(GAIN[s] / 2) : GAIN[s] + (m.deadline ? 1 : 0);
       const ago = tn - dayNum(m.doneAt);
       days.add(m.doneAt);
@@ -205,7 +198,7 @@ export function summarize(missions: Mission[], habits: Habit[], vacation: boolea
   for (const h of habits) {
     if (h.kind === "good") {
       for (const d of h.log) {
-        if (h.skill in xpBySkill) xpBySkill[h.skill] += HABIT_XP;
+        xpBySkill[h.skill] = (xpBySkill[h.skill] ?? 0) + HABIT_XP;
         if (tn - dayNum(d) <= 13) habitGain += 0.5;
         days.add(d);
       }

@@ -1,5 +1,6 @@
 import type { Sphere } from "../game";
-import type { Skill } from "../types";
+import { skillInfo } from "../skills";
+import type { Glyph, Skill } from "../types";
 import { STATES, type ProductivityState } from "../productivity";
 
 const STAR = "M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z";
@@ -121,20 +122,27 @@ export function plural(n: number, one: string, few: string, many: string): strin
   return many;
 }
 
-const SKILL_PATHS: Record<Skill, string> = {
+export const GLYPH_PATHS: Record<Glyph, string> = {
   health: "M3 12h4l2-5 4 10 2-5h6",
   career: "M3.5 9.5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM9 7.5V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5v2M3.5 12.5h17",
   home: "M4 11.5L12 5l8 6.5M6.5 9.5V19h11V9.5M10 19v-5h4v5",
   money: "M8 20V4h5.5a4 4 0 0 1 0 8H6M6 16h8",
   cook: "M4 11h16M5 11v3a5 5 0 0 0 5 5h4a5 5 0 0 0 5-5v-3M9.5 8c0-1.2 1-1.6 1-3M14 8c0-1.2 1-1.6 1-3",
   social: "M5 5.5h14v9.5H10.5L6.5 18.5V15H5z",
+  book: "M4 5.5c2.5-1 5.5-1 8 .8 2.5-1.8 5.5-1.8 8-.8v13c-2.5-1-5.5-1-8 .8-2.5-1.8-5.5-1.8-8-.8zM12 6.3v13",
+  dumbbell: "M7 8v8M4 10v4M17 8v8M20 10v4M7 12h10",
+  music: "M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z",
+  code: "M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5M13.5 5l-3 14",
+  brush: "M14.5 4.5l5 5-8 8-5-5zM6.5 12.5c-2 .5-3 2-3 4.5 2 0 4-1 4.5-3",
+  plane: "M3 13l18-8-6 15-3-6zM12 14l9-9",
 };
 
 /** Серый контурный значок навыка для строк списка. */
-export function SkillGlyph({ skill, size = 20 }: { skill: Skill; size?: number }) {
+export function SkillGlyph({ skill, glyph, size = 20 }: { skill?: Skill; glyph?: Glyph; size?: number }) {
+  const g = glyph ?? skillInfo(skill ?? "home").glyph;
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={SKILL_PATHS[skill]} />
+      <path d={GLYPH_PATHS[g]} />
     </svg>
   );
 }

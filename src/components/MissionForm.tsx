@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { XP, addDays, today } from "../game";
-import { SKILLS, SKILL_LABELS, TIER_LABELS, type Mission, type Place, type Skill, type Stars } from "../types";
+import { TIER_LABELS, type Mission, type Place, type Skill, type Stars } from "../types";
 import Sheet from "./Sheet";
+import { allSkills } from "../skills";
 import { TierStars } from "./ui";
 
 interface Props {
@@ -86,9 +87,9 @@ export default function MissionForm({ initial, isNew, places, onSave, onCancel, 
         <div className="field">
           <span className="caption">Навык</span>
           <div className="pill-grid three" role="radiogroup" aria-label="Навык">
-            {SKILLS.map((k) => (
-              <button type="button" key={k} role="radio" aria-checked={k === skill} className={k === skill ? "on" : ""} onClick={() => setSkill(k)}>
-                {SKILL_LABELS[k]}
+            {allSkills().map((k) => (
+              <button type="button" key={k.id} role="radio" aria-checked={k.id === skill} className={k.id === skill ? "on" : ""} onClick={() => setSkill(k.id)}>
+                {k.name}
               </button>
             ))}
           </div>

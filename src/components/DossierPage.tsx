@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
-import { SPHERE_LABELS, byDeadline, isOverdue, levelFor, today, type Summary } from "../game";
+import { SPHERE_LABELS, byDeadline, fmtDay, isOverdue, levelFor, today, type Summary } from "../game";
 import { STATES, stateFor } from "../productivity";
 import { doneOn, dueToday, isScheduled } from "../habits";
-import { SKILLS, SKILL_LABELS, type Habit, type Mission, type Place, type Settings } from "../types";
+import type { Achievement } from "../achievements";
+import { allSkills, type SkillInfo } from "../skills";
+import type { Habit, Mission, Place, Settings } from "../types";
 import { HabitCircle, HabitEvidenceRow } from "./Habits";
 import MissionCard from "./MissionCard";
 import { Fab, SkillGlyph, SphereGlyph, TextTabs, WantedStars, faceUrl, plural } from "./ui";
@@ -22,6 +24,10 @@ interface Props {
   habits: Habit[];
   onToggleHabit: (h: Habit) => void;
   onOpenHabit: (h: Habit) => void;
+  achievements: Achievement[];
+  earned: Record<string, string>;
+  onAddSkill: () => void;
+  onOpenSkill: (id: string) => void;
 }
 
 const fmt = new Intl.NumberFormat("ru-RU");
@@ -68,12 +74,10 @@ export default function DossierPage(p: Props) {
           </>
         )}
       </div>
-      {sub === "summary" ? <SummaryView {...p} /> : <SkillsView summary={p.summary} />}
-      {sub === "summary" && (
-        <div className="page-fab">
-          <Fab label="Новая миссия" onClick={p.onAdd} />
-        </div>
-      )}
+      {sub === "summary" ? <SummaryView {...p} /> : <SkillsView summary={p.summary} achievements={p.achievements} earned={p.earned} onOpenSkill={p.onOpenSkill} />}
+      <div className="page-fab">
+        {sub === "summary" ? <Fab label="Новая миссия" onClick={p.onAdd} /> : <Fab label="Новый навык" onClick={p.onAddSkill} />}
+      </div>
     </section>
   );
 }
@@ -161,7 +165,58 @@ function SummaryView({ summary, missions, places, settings, onToggle, onOpen, on
   );
 }
 
-function SkillsView({ summary }: { summary: Summary }) {
+function Medal({ on }: { on: boolean }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+      <path d="M8 3h8l-2 6h-4z" fill={on ? "currentColor" : "none"} />
+      <circle cx="12" cy="15" r="5.5" fill={on ? "currentColor" : "none"} />
+    </svg>
+  );
+}
+
+function SkillsView({
+  summary,
+  achievements,
+  earned,
+  onOpenSkill,
+}: {
+  summary: Summary;
+  achievements: Achievement[];
+  earned: Record<string, string>;
+  onOpenSkill: (id: string) => void;
+}) {
+  const got = achievements.filter((a) => earned[a.id]);
+  const left = achievements.filter((a) => !earned[a.id]).sort((a, b) => b.progress / b.goal - a.progress / a.goal);
+  const row = (k: SkillInfo) => {
+    const L = levelFor(summary.xpBySkill[k.id] ?? 0);
+    const body = (
+      <>
+        <span className="mrow-glyph" aria-hidden="true">
+          <SkillGlyph glyph={k.glyph} />
+        </span>
+        <span className="skill-main">
+          <span className="skill-top">
+            <span className="skill-name">{k.name}</span>
+            <span className="skill-lvl">
+              <small>ур.</small> {L.level}
+            </span>
+          </span>
+          <span className="skill-bar" role="img" aria-label={`${k.name}: уровень ${L.level}, ${L.into} из ${L.need} XP`}>
+            <i style={{ width: `${Math.round((L.into / L.need) * 100)}%` }} />
+          </span>
+        </span>
+      </>
+    );
+    return k.builtin ? (
+      <div className="skill" key={k.id}>
+        {body}
+      </div>
+    ) : (
+      <button className="skill" key={k.id} onClick={() => onOpenSkill(k.id)} aria-label={`Настроить навык ${k.name}`}>
+        {body}
+      </button>
+    );
+  };
   return (
     <section className="skills" aria-label="Навыки">
       <div className="skills-total">
@@ -171,25 +226,28 @@ function SkillsView({ summary }: { summary: Summary }) {
           серия {summary.streak} {plural(summary.streak, "день", "дня", "дней")}
         </span>
       </div>
-      <div className="rows">
-        {SKILLS.map((k) => {
-          const L = levelFor(summary.xpBySkill[k]);
+      <div className="rows">{allSkills().map(row)}</div>
+
+      <h2 className="overline">
+        ДОСТИЖЕНИЯ <span>{got.length} из {achievements.length}</span>
+      </h2>
+      <div className="rows ach-list">
+        {[...got, ...left].map((a) => {
+          const on = !!earned[a.id];
           return (
-            <div className="skill" key={k}>
-              <span className="mrow-glyph" aria-hidden="true">
-                <SkillGlyph skill={k} />
+            <div className={`ach${on ? " on" : ""}`} key={a.id}>
+              <span className="ach-medal">
+                <Medal on={on} />
               </span>
-              <div className="skill-main">
-                <div className="skill-top">
-                  <span className="skill-name">{SKILL_LABELS[k]}</span>
-                  <span className="skill-lvl">
-                    <small>ур.</small> {L.level}
-                  </span>
-                </div>
-                <div className="skill-bar" role="img" aria-label={`${SKILL_LABELS[k]}: уровень ${L.level}, ${L.into} из ${L.need} XP`}>
-                  <i style={{ width: `${Math.round((L.into / L.need) * 100)}%` }} />
-                </div>
-              </div>
+              <span className="ach-main">
+                <span className="ach-title">{a.title}</span>
+                <span className="ach-desc">{on ? `Получено ${fmtDay(earned[a.id])}` : a.desc}</span>
+              </span>
+              {!on && (
+                <span className="ach-prog">
+                  {Math.min(a.progress, a.goal)}/{a.goal}
+                </span>
+              )}
             </div>
           );
         })}

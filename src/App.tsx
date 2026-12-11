@@ -9,11 +9,14 @@ import MissionsPage from "./components/MissionsPage";
 import MissionForm from "./components/MissionForm";
 import PassedBanner from "./components/PassedBanner";
 import { Fab } from "./components/ui";
-import { newId, useHabits, useMissions, usePlaces, useSettings, useWallet } from "./store";
+import { newId, useAchievements, useCustomSkills, useHabits, useMissions, usePlaces, useSettings, useWallet } from "./store";
+import SkillForm from "./components/SkillForm";
+import { evaluate, isMet } from "./achievements";
 import HabitForm from "./components/HabitForm";
 import { toggleToday } from "./habits";
 import { isOverdue, summarize, today, xpFor } from "./game";
-import { SKILL_LABELS, type Habit, type Mission, type Place } from "./types";
+import type { CustomSkill, Habit, Mission, Place } from "./types";
+import { setCustomSkills, skillLabel } from "./skills";
 
 type Tab = "map" | "dossier" | "missions";
 
@@ -35,7 +38,7 @@ function distanceKm(a: [number, number], b: [number, number]): number {
 
 export default function App() {
   const [tab, setTab] = useState<Tab>("dossier");
-  const { places, upsert, remove } = usePlaces();
+  const { places, upsert, remove, loaded: placesLoaded } = usePlaces();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [addMode, setAddMode] = useState(false);
   const pickCenter = useRef<(() => void) | null>(null);
@@ -58,10 +61,14 @@ export default function App() {
   const selected = useMemo(() => places.find((p) => p.id === selectedId) ?? null, [places, selectedId]);
 
   // ---------- Миссии ----------
-  const { missions, upsert: upsertMission, remove: removeMission } = useMissions();
+  const { missions, upsert: upsertMission, remove: removeMission, loaded: missionsLoaded } = useMissions();
   const { settings, save: saveSettings } = useSettings();
-  const { habits, upsert: upsertHabit, remove: removeHabit } = useHabits();
-  const summary = useMemo(() => summarize(missions, habits, settings.vacation), [missions, habits, settings.vacation]);
+  const { habits, upsert: upsertHabit, remove: removeHabit, loaded: habitsLoaded } = useHabits();
+  const { customSkills, upsert: upsertSkill, remove: removeSkill } = useCustomSkills();
+  // Реестр навыков читают формулы и компоненты: обновляем до расчёта сводки.
+  setCustomSkills(customSkills);
+  const [editingSkill, setEditingSkill] = useState<{ skill: CustomSkill; isNew: boolean } | null>(null);
+  const summary = useMemo(() => summarize(missions, habits, settings.vacation), [missions, habits, settings.vacation, customSkills]);
   const [editingHabit, setEditingHabit] = useState<{ habit: Habit; isNew: boolean } | null>(null);
   const toggleHabit = useCallback((h: Habit) => upsertHabit(toggleToday(h)), [upsertHabit]);
   const openHabit = useCallback((h: Habit) => setEditingHabit({ habit: h, isNew: false }), []);
@@ -96,6 +103,26 @@ export default function App() {
     },
     [upsertMission],
   );
+
+  // Достижения: новые сразу запоминаются с датой и показываются плашкой сверху.
+  const { earned, loaded: achLoaded, add: addAch } = useAchievements();
+  const achievements = useMemo(() => evaluate({ missions, habits, places, summary }), [missions, habits, places, summary]);
+  const [achToast, setAchToast] = useState<string | null>(null);
+  useEffect(() => {
+    if (!achLoaded || !missionsLoaded || !habitsLoaded || !placesLoaded) return;
+    const fresh = achievements.filter((a) => isMet(a) && !earned[a.id]);
+    if (!fresh.length) return;
+    addAch(
+      fresh.map((a) => a.id),
+      today(),
+    );
+    setAchToast(fresh.length === 1 ? fresh[0].title : `Новых достижений: ${fresh.length}`);
+  }, [achievements, earned, achLoaded, missionsLoaded, habitsLoaded, placesLoaded, addAch]);
+  useEffect(() => {
+    if (!achToast) return;
+    const id = setTimeout(() => setAchToast(null), 3500);
+    return () => clearTimeout(id);
+  }, [achToast]);
 
   // Заставка висит три секунды, потом «Отменить» уже не нужен.
   useEffect(() => {
@@ -213,7 +240,47 @@ export default function App() {
             habits={habits}
             onToggleHabit={toggleHabit}
             onOpenHabit={openHabit}
+            achievements={achievements}
+            earned={earned}
+            onAddSkill={() => setEditingSkill({ skill: { id: `s-${newId()}`, name: "", glyph: "book", sphere: "work" }, isNew: true })}
+            onOpenSkill={(id) => {
+              const sk = customSkills.find((x) => x.id === id);
+              if (sk) setEditingSkill({ skill: sk, isNew: false });
+            }}
           />
+        )}
+
+        {editingSkill && (
+          <div className="overlay" onClick={(e) => e.target === e.currentTarget && setEditingSkill(null)}>
+            <SkillForm
+              key={editingSkill.skill.id}
+              initial={editingSkill.skill}
+              isNew={editingSkill.isNew}
+              usedBy={missions.filter((m) => m.skill === editingSkill.skill.id).length + habits.filter((h) => h.skill === editingSkill.skill.id).length}
+              onCancel={() => setEditingSkill(null)}
+              onSave={(sk) => {
+                upsertSkill(sk);
+                setEditingSkill(null);
+              }}
+              onDelete={(sk) => {
+                removeSkill(sk.id);
+                setEditingSkill(null);
+              }}
+            />
+          </div>
+        )}
+
+        {achToast && (
+          <div className="ach-toast" role="status" aria-live="polite">
+            <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+              <path d="M8 3h8l-2 6h-4z" />
+              <circle cx="12" cy="15" r="5.5" />
+            </svg>
+            <span>
+              <span className="ach-toast-kicker">ДОСТИЖЕНИЕ</span>
+              <span className="ach-toast-title">{achToast}</span>
+            </span>
+          </div>
         )}
 
         {tab === "missions" && (
@@ -274,7 +341,7 @@ export default function App() {
         {passed && (
           <PassedBanner
             xp={passed.xp}
-            skill={SKILL_LABELS[passed.before.skill]}
+            skill={skillLabel(passed.before.skill)}
             cleared={passed.cleared}
             onUndo={() => {
               upsertMission(passed.before);

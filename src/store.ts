@@ -1,11 +1,13 @@
 import { get, set } from "idb-keyval";
 import { useCallback, useEffect, useState } from "react";
-import type { Habit, Mission, Place, Settings } from "./types";
+import type { CustomSkill, Habit, Mission, Place, Settings } from "./types";
 
 const PLACES_KEY = "places";
 const MISSIONS_KEY = "missions";
 const SETTINGS_KEY = "settings";
 const HABITS_KEY = "habits";
+const SKILLS_KEY = "skills";
+const ACH_KEY = "achievements";
 
 export function newId(): string {
   return crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -56,6 +58,32 @@ export function useMissions() {
 export function useHabits() {
   const { items, loaded, upsert, remove } = useList<Habit>(HABITS_KEY, "ежедневки");
   return { habits: items, loaded, upsert, remove };
+}
+
+export function useCustomSkills() {
+  const { items, loaded, upsert, remove } = useList<CustomSkill>(SKILLS_KEY, "навыки");
+  return { customSkills: items, loaded, upsert, remove };
+}
+
+/** Полученные достижения: id → день получения. */
+export function useAchievements() {
+  const [earned, setEarned] = useState<Record<string, string>>({});
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    get<Record<string, string>>(ACH_KEY)
+      .then((v) => v && setEarned(v))
+      .catch(() => {})
+      .finally(() => setLoaded(true));
+  }, []);
+  const add = useCallback((ids: string[], day: string) => {
+    setEarned((prev) => {
+      const next = { ...prev };
+      for (const id of ids) next[id] = day;
+      set(ACH_KEY, next).catch((e) => console.error("Не удалось сохранить достижения", e));
+      return next;
+    });
+  }, []);
+  return { earned, loaded, add };
 }
 
 export function useSettings() {

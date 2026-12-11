@@ -44,9 +44,11 @@ export interface Place {
 
 /** Навыки, которые качают миссии. */
 export const SKILLS = ["health", "career", "home", "money", "cook", "social"] as const;
-export type Skill = (typeof SKILLS)[number];
+export type BuiltinSkill = (typeof SKILLS)[number];
+/** id навыка: один из встроенных или свой (`s-…`). Подписи и значки — через `src/skills.ts`. */
+export type Skill = string;
 
-export const SKILL_LABELS: Record<Skill, string> = {
+export const SKILL_LABELS: Record<BuiltinSkill, string> = {
   health: "Здоровье",
   career: "Карьера",
   home: "Дом",
@@ -56,7 +58,7 @@ export const SKILL_LABELS: Record<Skill, string> = {
 };
 
 /** Иконка навыка, когда у миссии нет метки. */
-export const SKILL_ICONS: Record<Skill, PlaceType> = {
+export const SKILL_ICONS: Record<BuiltinSkill, PlaceType> = {
   health: "health",
   career: "work",
   home: "home",
@@ -105,4 +107,17 @@ export interface Habit {
   /** Дни "YYYY-MM-DD": для полезной — выполнено, для вредной — срыв. */
   log: string[];
   createdAt: string;
+}
+
+/** Значки навыков: встроенные плюс набор для своих. */
+export const GLYPHS = ["health", "career", "home", "money", "cook", "social", "book", "dumbbell", "music", "code", "brush", "plane"] as const;
+export type Glyph = (typeof GLYPHS)[number];
+
+/** Свой навык, который завёл пользователь. */
+export interface CustomSkill {
+  id: string;
+  name: string;
+  glyph: Glyph;
+  /** В какую сферу идут улики за просрочку. */
+  sphere: "work" | "home" | "love" | "health" | "money";
 }

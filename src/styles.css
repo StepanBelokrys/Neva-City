@@ -1387,3 +1387,106 @@ button {
   font: 500 12px/1.4 var(--font-sans);
   color: var(--ui-muted);
 }
+
+/* ---------- Свои навыки и достижения ---------- */
+button.skill {
+  width: 100%;
+  border-left: 0;
+  border-right: 0;
+  border-bottom: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.skill-main,
+.skill-top,
+.skill-bar {
+  display: block;
+}
+.skill-top {
+  display: flex;
+}
+.overline {
+  margin: 8px 0 0;
+  font: 500 13px/1 var(--font-display);
+  letter-spacing: 1px;
+  color: #6b7590;
+}
+.overline span {
+  margin-left: 6px;
+  font: 600 12px var(--font-sans);
+  letter-spacing: 0;
+  color: var(--ui-muted);
+}
+.skills .rows.ach-list {
+  margin-top: 12px;
+  margin-bottom: 32px;
+}
+.ach {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 0;
+  border-top: 1px solid var(--ui-rule);
+}
+.ach-medal {
+  display: flex;
+  justify-content: center;
+  color: #3d4762;
+}
+.ach.on .ach-medal {
+  color: var(--icon-yellow);
+}
+.ach-main {
+  min-width: 0;
+}
+.ach-title {
+  display: block;
+  font: 700 15px/1.3 var(--font-sans);
+  color: #7f889e;
+}
+.ach.on .ach-title {
+  color: #fff;
+}
+.ach-desc {
+  display: block;
+  margin-top: 2px;
+  font: 500 13px/1.35 var(--font-sans);
+  color: var(--ui-muted);
+}
+.ach-prog {
+  font: 600 14px/1 var(--font-display);
+  color: var(--ui-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ach-toast {
+  position: absolute;
+  left: 50%;
+  top: calc(env(safe-area-inset-top) + 64px);
+  z-index: 55;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100% - 40px);
+  padding: 12px 18px 12px 14px;
+  border-radius: 16px;
+  background: #1a2236;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  color: var(--icon-yellow);
+  animation: passed-in 0.28s ease-out;
+  pointer-events: none;
+}
+.ach-toast-kicker {
+  display: block;
+  font: 600 11px/1 var(--font-display);
+  letter-spacing: 1.2px;
+  color: var(--icon-yellow);
+}
+.ach-toast-title {
+  display: block;
+  margin-top: 3px;
+  font: 700 15px/1.25 var(--font-sans);
+  color: #fff;
+}
