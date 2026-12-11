@@ -7,9 +7,11 @@ import { allSkills, type SkillInfo } from "../skills";
 import type { Habit, Mission, Place, Settings } from "../types";
 import { HabitCircle, HabitEvidenceRow } from "./Habits";
 import MissionCard from "./MissionCard";
+import Hideout from "./Hideout";
+import type { useHideout } from "../store";
 import { Fab, SkillGlyph, SphereGlyph, TextTabs, WantedStars, faceUrl, plural } from "./ui";
 
-type Sub = "summary" | "skills";
+type Sub = "summary" | "skills" | "hideout";
 
 interface Props {
   summary: Summary;
@@ -32,6 +34,11 @@ interface Props {
   focus: string[];
   onBriefing: () => void;
   onShift: () => void;
+  hideout: ReturnType<typeof useHideout>;
+  /** XP на награды: заработанный минус потраченный. */
+  balance: number;
+  onCooked: (r: import("../types").Recipe) => void;
+  onShowPlace: (p: Place) => void;
 }
 
 const fmt = new Intl.NumberFormat("ru-RU");
@@ -55,6 +62,7 @@ export default function DossierPage(p: Props) {
           tabs={[
             { id: "summary", label: "СВОДКА" },
             { id: "skills", label: "НАВЫКИ" },
+            { id: "hideout", label: "УБЕЖИЩЕ" },
           ]}
         />
         {p.settings.vacation && <span className="vac-badge">БОЛЬНИЧНЫЙ</span>}
@@ -96,10 +104,14 @@ export default function DossierPage(p: Props) {
           </>
         )}
       </div>
-      {sub === "summary" ? <SummaryView {...p} /> : <SkillsView summary={p.summary} achievements={p.achievements} earned={p.earned} onOpenSkill={p.onOpenSkill} />}
-      <div className="page-fab">
-        {sub === "summary" ? <Fab label="Новая миссия" onClick={p.onAdd} /> : <Fab label="Новый навык" onClick={p.onAddSkill} />}
-      </div>
+      {sub === "summary" && <SummaryView {...p} />}
+      {sub === "skills" && <SkillsView summary={p.summary} achievements={p.achievements} earned={p.earned} onOpenSkill={p.onOpenSkill} />}
+      {sub === "hideout" && <Hideout h={p.hideout} places={p.places} balance={p.balance} onCooked={p.onCooked} onShowPlace={p.onShowPlace} />}
+      {sub !== "hideout" && (
+        <div className="page-fab">
+          {sub === "summary" ? <Fab label="Новая миссия" onClick={p.onAdd} /> : <Fab label="Новый навык" onClick={p.onAddSkill} />}
+        </div>
+      )}
     </section>
   );
 }

@@ -142,3 +142,51 @@ export interface CustomSkill {
   /** В какую сферу идут улики за просрочку. */
   sphere: "work" | "home" | "love" | "health" | "money";
 }
+
+// ---------- Убежище ----------
+
+export interface Recipe {
+  id: string;
+  title: string;
+  servings?: number;
+  minutes?: number;
+  /** По строке на ингредиент. */
+  ingredients: string[];
+  steps: string;
+  /** Дни, когда готовил. */
+  cooked: string[];
+  createdAt: string;
+}
+
+export interface ShopItem {
+  id: string;
+  text: string;
+  done: boolean;
+  recipeId?: string;
+}
+
+export interface Wish {
+  id: string;
+  title: string;
+  kind: "wish" | "gift";
+  /** Для кого подарок. */
+  forWhom?: string;
+  price?: number;
+  link?: string;
+  done: boolean;
+}
+
+/** Своя награда из магазина: покупается за накопленный XP. */
+export interface Reward {
+  id: string;
+  title: string;
+  cost: number;
+}
+
+export interface Purchase {
+  id: string;
+  rewardId: string;
+  title: string;
+  cost: number;
+  day: string;
+}

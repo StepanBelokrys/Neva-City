@@ -1,6 +1,6 @@
 import { get, set } from "idb-keyval";
 import { useCallback, useEffect, useState } from "react";
-import type { CalEvent, CustomSkill, Habit, Mission, Place, Settings } from "./types";
+import type { CalEvent, CustomSkill, Habit, Mission, Place, Purchase, Recipe, Reward, Settings, ShopItem, Wish } from "./types";
 
 const PLACES_KEY = "places";
 const MISSIONS_KEY = "missions";
@@ -59,6 +59,16 @@ export function useMissions() {
 export function useHabits() {
   const { items, loaded, upsert, remove } = useList<Habit>(HABITS_KEY, "ежедневки");
   return { habits: items, loaded, upsert, remove };
+}
+
+/** Убежище: рецепты, покупки, желания и подарки, награды и покупки наград. */
+export function useHideout() {
+  const recipes = useList<Recipe>("recipes", "рецепты");
+  const shop = useList<ShopItem>("shopping", "список покупок");
+  const wishes = useList<Wish>("wishes", "желания");
+  const rewards = useList<Reward>("rewards", "награды");
+  const purchases = useList<Purchase>("purchases", "покупки наград");
+  return { recipes, shop, wishes, rewards, purchases };
 }
 
 export function useEvents() {

@@ -9,7 +9,7 @@ import MissionsPage from "./components/MissionsPage";
 import MissionForm from "./components/MissionForm";
 import PassedBanner from "./components/PassedBanner";
 import { Fab } from "./components/ui";
-import { newId, useAchievements, useCustomSkills, useEvents, useHabits, useMissions, usePlaces, useSettings, useWallet } from "./store";
+import { newId, useAchievements, useCustomSkills, useEvents, useHabits, useHideout, useMissions, usePlaces, useSettings, useWallet } from "./store";
 import QuickAdd, { type QuickKind } from "./components/QuickAdd";
 import EventForm from "./components/EventForm";
 import { Briefing, EndOfShift } from "./components/Rituals";
@@ -156,6 +156,10 @@ export default function App() {
     [upsertEvent],
   );
 
+  // ---------- Убежище ----------
+  const hideout = useHideout();
+  const balance = summary.totalXp - hideout.purchases.items.reduce((a, p) => a + p.cost, 0);
+
   // Достижения: новые сразу запоминаются с датой и показываются плашкой сверху.
   const { earned, loaded: achLoaded, add: addAch } = useAchievements();
   const achievements = useMemo(() => evaluate({ missions, habits, places, summary }), [missions, habits, places, summary]);
@@ -297,6 +301,15 @@ export default function App() {
             earned={earned}
             onAddSkill={() => setEditingSkill({ skill: { id: `s-${newId()}`, name: "", glyph: "book", sphere: "work" }, isNew: true })}
             focus={focus}
+            hideout={hideout}
+            balance={balance}
+            onCooked={(r) =>
+              toggleMission({ id: newId(), title: `Приготовить: ${r.title}`, stars: 2, skill: "cook", deadline: today(), note: "", done: false, createdAt: today() })
+            }
+            onShowPlace={(pl) => {
+              setTab("map");
+              setSelectedId(pl.id);
+            }}
             onBriefing={() => setRitual("briefing")}
             onShift={() => setRitual("shift")}
             onOpenSkill={(id) => {
