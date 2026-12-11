@@ -1,7 +1,5 @@
 import { stateFor } from "../productivity";
 
-const fmt = new Intl.NumberFormat("ru-RU");
-
 function Star({ on }: { on: boolean }) {
   return (
     <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
@@ -18,30 +16,19 @@ function Star({ on }: { on: boolean }) {
 }
 
 interface Props {
-  money: number;
-  xp: number;
   rating: number;
   wanted: number;
-  onEditMoney: () => void;
 }
 
-/** Угол как в игре: розыск, деньги, XP и звание — текстом с тенью, без плашки. */
-export default function Hud({ money, xp, rating, wanted, onEditMoney }: Props) {
+/** Угол как в игре: розыск и состояние текстом с тенью, без плашки. Деньги и XP пока убраны. */
+export default function Hud({ rating, wanted }: Props) {
   const state = stateFor(rating);
   return (
-    <div className="hud" aria-label={`Розыск ${wanted} из 6, деньги ${money} рублей, ${xp} XP, состояние ${stateFor(rating).name}`}>
+    <div className="hud" aria-label={`Розыск ${wanted} из 6, состояние ${state.name}`}>
       <div className="hud-stars">
         {[0, 1, 2, 3, 4, 5].map((i) => (
           <Star key={i} on={i < wanted} />
         ))}
-      </div>
-      <button className="hud-line hud-money" onClick={onEditMoney} aria-label="Изменить сумму денег">
-        <span className="hud-num">{fmt.format(money)} ₽</span>
-        <i className="hud-badge money">₽</i>
-      </button>
-      <div className="hud-line">
-        <span className="hud-num">{fmt.format(xp)}</span>
-        <i className="hud-badge xp">XP</i>
       </div>
       <div className="hud-rank" style={{ color: state.color }}>
         {state.name}

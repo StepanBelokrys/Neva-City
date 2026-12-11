@@ -202,12 +202,15 @@ button {
 }
 .pin-card {
   position: relative;
-  width: min(290px, calc(100vw - 100px));
-  padding: 12px 14px 13px;
-  background: var(--pin-card);
+  width: min(256px, calc(100vw - 100px));
+  padding: 10px 12px 11px;
+  /* Чуть прозрачная, как в референсе: сквозь плашку едва видна карта. */
+  background: color-mix(in srgb, var(--pin-card) 86%, transparent);
+  -webkit-backdrop-filter: blur(1.5px);
+  backdrop-filter: blur(1.5px);
   border-top: 3px solid var(--pin-accent);
   color: var(--pin-card-ink);
-  font: 600 14px/1.35 var(--font-sans);
+  font: 600 13px/1.35 var(--font-sans);
   box-shadow: 0 6px 18px rgba(20, 22, 40, 0.28);
   animation: pin-card-in 0.2s ease-out;
 }
@@ -224,29 +227,29 @@ button {
   padding: 3px 7px 2px;
   background: var(--pin-letter);
   color: var(--pin-body);
-  font: 700 11px/1 var(--font-display);
+  font: 700 10px/1 var(--font-display);
   letter-spacing: 0.6px;
 }
 .pin-card-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 7px;
+  gap: 9px;
+  margin-bottom: 6px;
 }
 .pin-card-letter {
   flex: none;
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   display: grid;
   place-items: center;
   background: var(--pin-letter);
   color: var(--pin-body);
-  font: 700 17px/1 var(--font-display);
+  font: 700 15px/1 var(--font-display);
 }
 .pin-card-title {
   margin: 0;
   color: #fff;
-  font: 700 21px/1.05 var(--font-display);
+  font: 700 18px/1.05 var(--font-display);
   text-transform: uppercase;
   letter-spacing: 0.2px;
   overflow-wrap: anywhere;
@@ -271,8 +274,8 @@ button {
   display: flex;
   align-items: center;
   gap: 5px;
-  margin-top: 9px;
-  padding-top: 8px;
+  margin-top: 8px;
+  padding-top: 7px;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
   color: var(--pin-card-muted);
   font-size: 12px;
@@ -281,7 +284,7 @@ button {
 .pin-distance {
   position: absolute;
   left: -28px;
-  top: 80px;
+  top: 76px;
   transform: translateX(-50%);
   color: #fff;
   font: 700 15px/1 var(--font-display);

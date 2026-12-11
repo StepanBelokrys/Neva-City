@@ -398,7 +398,7 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
       setDistrict(null);
       return;
     }
-    if (!cardMarker.current) cardMarker.current = new maplibregl.Marker({ element: cardEl, anchor: "top-left", offset: [28, -76] });
+    if (!cardMarker.current) cardMarker.current = new maplibregl.Marker({ element: cardEl, anchor: "top-left", offset: [28, -72] });
     cardMarker.current.setLngLat([p.lon, p.lat]).addTo(map);
     setDistrict(districts.current?.find(p.lon, p.lat)?.name ?? null);
     const c = map.getContainer();

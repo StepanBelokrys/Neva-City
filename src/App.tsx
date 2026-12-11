@@ -4,7 +4,7 @@ import PlaceForm from "./components/PlaceForm";
 import PlaceSheet from "./components/PlaceSheet";
 import Hud from "./components/Hud";
 import MapFilters, { FILTERS } from "./components/MapFilters";
-import { newId, usePlaces, useWallet } from "./store";
+import { newId, usePlaces } from "./store";
 import type { Place } from "./types";
 
 type Tab = "map" | "dossier" | "missions";
@@ -38,19 +38,12 @@ export default function App() {
   const pickCenter = useRef<(() => void) | null>(null);
   const [editing, setEditing] = useState<{ place: Place; isNew: boolean } | null>(null);
   const [me, setMe] = useState<[number, number] | null>(null);
-  const { money, setMoney } = useWallet();
   const [filter, setFilter] = useState("all");
   const visibleTypes = useMemo(() => {
     const t = FILTERS.find((f) => f.id === filter)?.types;
     return t ? new Set<string>(t) : null;
   }, [filter]);
 
-  const editMoney = useCallback(() => {
-    const v = window.prompt("Сколько сейчас денег, ₽?", String(money));
-    if (v === null) return;
-    const n = Number(v.replace(/\s/g, "").replace(",", "."));
-    if (Number.isFinite(n) && n >= 0) setMoney(Math.round(n));
-  }, [money, setMoney]);
 
   const selected = useMemo(() => places.find((p) => p.id === selectedId) ?? null, [places, selectedId]);
   // Миссии появятся на этапе 3, пока на метках нет бейджей.
@@ -104,7 +97,7 @@ export default function App() {
           onOpen={() => setDetailsOpen(true)}
         />
 
-        <Hud money={money} xp={0} rating={50} wanted={0} onEditMoney={editMoney} />
+        <Hud rating={50} wanted={0} />
         <MapFilters active={filter} onChange={setFilter} />
 
         {!detailsOpen && !editing && (
