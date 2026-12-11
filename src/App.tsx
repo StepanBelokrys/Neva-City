@@ -1,11 +1,16 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import MapView from "./map/MapView";
 import PlaceForm from "./components/PlaceForm";
 import PlaceSheet from "./components/PlaceSheet";
 import Hud from "./components/Hud";
 import MapFilters, { FILTERS } from "./components/MapFilters";
-import { newId, usePlaces, useWallet } from "./store";
-import type { Place } from "./types";
+import DossierPage from "./components/DossierPage";
+import MissionsPage from "./components/MissionsPage";
+import MissionForm from "./components/MissionForm";
+import PassedBanner from "./components/PassedBanner";
+import { newId, useMissions, usePlaces, useSettings, useWallet } from "./store";
+import { isOverdue, summarize, today, xpFor } from "./game";
+import { SKILL_LABELS, type Mission, type Place } from "./types";
 
 type Tab = "map" | "dossier" | "missions";
 
@@ -15,14 +20,6 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "dossier", label: "ДОСЬЕ" },
   { id: "missions", label: "МИССИИ" },
 ];
-
-const SOON: Record<Exclude<Tab, "map">, { title: string; text: string }> = {
-  dossier: {
-    title: "Досье",
-    text: "Состояние продуктивности, рейтинг, ближайшие задания, последние события и навыки. Скоро здесь.",
-  },
-  missions: { title: "Миссии", text: "Список дел с дедлайнами, звёздами и наградами. Скоро здесь." },
-};
 
 function distanceKm(a: [number, number], b: [number, number]): number {
   const R = 6371;
@@ -34,7 +31,7 @@ function distanceKm(a: [number, number], b: [number, number]): number {
 }
 
 export default function App() {
-  const [tab, setTab] = useState<Tab>("map");
+  const [tab, setTab] = useState<Tab>("dossier");
   const { places, upsert, remove } = usePlaces();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [addMode, setAddMode] = useState(false);
@@ -56,8 +53,45 @@ export default function App() {
   }, [money, setMoney]);
 
   const selected = useMemo(() => places.find((p) => p.id === selectedId) ?? null, [places, selectedId]);
-  // Миссии появятся на этапе 3, пока на метках нет бейджей.
-  const missionCount = useCallback(() => 0, []);
+
+  // ---------- Миссии ----------
+  const { missions, upsert: upsertMission, remove: removeMission } = useMissions();
+  const { settings, save: saveSettings } = useSettings();
+  const summary = useMemo(() => summarize(missions, settings.vacation), [missions, settings.vacation]);
+  const [editingMission, setEditingMission] = useState<{ mission: Mission; isNew: boolean } | null>(null);
+  const [passed, setPassed] = useState<{ before: Mission; xp: number; cleared: boolean } | null>(null);
+
+  const missionCount = useCallback((placeId: string) => missions.filter((m) => !m.done && m.placeId === placeId).length, [missions]);
+
+  const newMission = useCallback((placeId?: string) => {
+    setEditingMission({
+      mission: { id: newId(), title: "", stars: 2, skill: "home", note: "", done: false, createdAt: today(), placeId },
+      isNew: true,
+    });
+  }, []);
+
+  const toggleMission = useCallback(
+    (m: Mission) => {
+      setEditingMission(null);
+      if (m.done) {
+        upsertMission({ ...m, done: false, doneAt: undefined, doneTs: undefined });
+        setPassed(null);
+        return;
+      }
+      const cleared = isOverdue(m);
+      const doneM: Mission = { ...m, done: true, doneAt: today(), doneTs: Date.now() };
+      upsertMission(doneM);
+      setPassed({ before: m, xp: xpFor(doneM), cleared });
+    },
+    [upsertMission],
+  );
+
+  // Заставка висит три секунды, потом «Отменить» уже не нужен.
+  useEffect(() => {
+    if (!passed) return;
+    const id = setTimeout(() => setPassed(null), 3200);
+    return () => clearTimeout(id);
+  }, [passed]);
 
   const onPick = useCallback((lat: number, lon: number) => {
     setAddMode(false);
@@ -104,7 +138,7 @@ export default function App() {
           onLocate={setMe}
         />
 
-        <Hud money={money} xp={0} rating={50} wanted={0} onEditMoney={editMoney} />
+        <Hud money={money} xp={summary.totalXp} rating={summary.rating} wanted={summary.wanted} onEditMoney={editMoney} />
         <MapFilters active={filter} onChange={setFilter} />
 
         {!selected && !editing && (
@@ -127,6 +161,11 @@ export default function App() {
         {selected && !editing && (
           <PlaceSheet
             place={selected}
+            missions={missions.filter((m) => m.placeId === selected.id && !m.done)}
+            evidences={summary.evidences}
+            onToggleMission={toggleMission}
+            onOpenMission={(m) => setEditingMission({ mission: m, isNew: false })}
+            onAddMission={() => newMission(selected.id)}
             distanceKm={me ? distanceKm(me, [selected.lon, selected.lat]) : null}
             onClose={() => setSelectedId(null)}
             onEdit={() => setEditing({ place: selected, isNew: false })}
@@ -151,11 +190,62 @@ export default function App() {
           />
         )}
 
-        {tab !== "map" && (
-          <section className="page" aria-label={SOON[tab].title}>
-            <h1 className="page-title">{SOON[tab].title}</h1>
-            <p className="muted">{SOON[tab].text}</p>
-          </section>
+        {tab === "dossier" && (
+          <DossierPage
+            summary={summary}
+            missions={missions}
+            places={places}
+            settings={settings}
+            onToggle={toggleMission}
+            onOpen={(m) => setEditingMission({ mission: m, isNew: false })}
+            onAdd={() => newMission()}
+            onAllMissions={() => setTab("missions")}
+            onVacation={(on) => saveSettings({ vacation: on })}
+          />
+        )}
+
+        {tab === "missions" && (
+          <MissionsPage
+            missions={missions}
+            places={places}
+            evidences={summary.evidences}
+            onToggle={toggleMission}
+            onOpen={(m) => setEditingMission({ mission: m, isNew: false })}
+            onAdd={() => newMission()}
+          />
+        )}
+
+        {editingMission && (
+          <div className="overlay" onClick={(e) => e.target === e.currentTarget && setEditingMission(null)}>
+            <MissionForm
+              key={editingMission.mission.id}
+              initial={editingMission.mission}
+              isNew={editingMission.isNew}
+              places={places}
+              onCancel={() => setEditingMission(null)}
+              onSave={(m) => {
+                upsertMission(m);
+                setEditingMission(null);
+              }}
+              onToggle={toggleMission}
+              onDelete={(m) => {
+                removeMission(m.id);
+                setEditingMission(null);
+              }}
+            />
+          </div>
+        )}
+
+        {passed && (
+          <PassedBanner
+            xp={passed.xp}
+            skill={SKILL_LABELS[passed.before.skill]}
+            cleared={passed.cleared}
+            onUndo={() => {
+              upsertMission(passed.before);
+              setPassed(null);
+            }}
+          />
         )}
       </main>
     </div>

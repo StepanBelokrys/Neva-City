@@ -25,14 +25,14 @@ interface Props {
   onEditMoney: () => void;
 }
 
-/** Угол как в игре: розыск, деньги, XP и звание — текстом с тенью, без плашки. */
+/** Угол как в игре: розыск (звёзды горят справа налево), деньги, XP и состояние — текстом с тенью, без плашки. */
 export default function Hud({ money, xp, rating, wanted, onEditMoney }: Props) {
   const state = stateFor(rating);
   return (
     <div className="hud" aria-label={`Розыск ${wanted} из 6, деньги ${money} рублей, ${xp} XP, состояние ${stateFor(rating).name}`}>
       <div className="hud-stars">
         {[0, 1, 2, 3, 4, 5].map((i) => (
-          <Star key={i} on={i < wanted} />
+          <Star key={i} on={i >= 6 - wanted} />
         ))}
       </div>
       <button className="hud-line hud-money" onClick={onEditMoney} aria-label="Изменить сумму денег">

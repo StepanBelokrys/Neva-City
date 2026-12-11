@@ -1,6 +1,8 @@
 import { iconUrl } from "../icons";
 import { ROUTE_LABELS, yandexRoute, type RouteMode } from "../routes";
-import { PLACE_LABELS, type Place } from "../types";
+import type { Evidence } from "../game";
+import { PLACE_LABELS, type Mission, type Place } from "../types";
+import MissionCard from "./MissionCard";
 import Sheet from "./Sheet";
 
 interface Props {
@@ -9,13 +11,19 @@ interface Props {
   onClose: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  /** Активные миссии на этой метке. */
+  missions: Mission[];
+  evidences: Evidence[];
+  onToggleMission: (m: Mission) => void;
+  onOpenMission: (m: Mission) => void;
+  onAddMission: () => void;
 }
 
 function fmtKm(km: number): string {
   return km < 1 ? `${Math.round(km * 1000)} м` : `${km.toFixed(1).replace(".", ",")} км`;
 }
 
-export default function PlaceSheet({ place, distanceKm, onClose, onEdit, onDelete }: Props) {
+export default function PlaceSheet({ place, distanceKm, onClose, onEdit, onDelete, missions, evidences, onToggleMission, onOpenMission, onAddMission }: Props) {
   const extra: RouteMode[] = ["mt", "pd"];
   return (
     <Sheet label="Метка" onClose={onClose}>
@@ -34,8 +42,27 @@ export default function PlaceSheet({ place, distanceKm, onClose, onEdit, onDelet
       </div>
       {place.note && <p className="note">{place.note}</p>}
       <div className="sheet-section">
-        <div className="caption">Миссии здесь</div>
-        <p className="muted">Пока пусто. Миссии появятся на следующем этапе.</p>
+        <div className="sheet-section-head">
+          <span className="caption">Миссии здесь</span>
+          <button className="link-btn small" onClick={onAddMission}>
+            + МИССИЯ ЗДЕСЬ
+          </button>
+        </div>
+        {missions.length ? (
+          <div className="mlist">
+            {missions.map((m) => (
+              <MissionCard
+                key={m.id}
+                mission={m}
+                evidence={evidences.find((e) => e.missionId === m.id)}
+                onToggle={onToggleMission}
+                onOpen={onOpenMission}
+              />
+            ))}
+          </div>
+        ) : (
+          <p className="muted">Пока пусто.</p>
+        )}
       </div>
       <div className="btn-grid">
         <a className="btn btn-accent" href={yandexRoute(place.lat, place.lon, "auto")} target="_blank" rel="noreferrer">

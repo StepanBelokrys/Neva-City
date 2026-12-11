@@ -1,40 +1,72 @@
 import { get, set } from "idb-keyval";
 import { useCallback, useEffect, useState } from "react";
-import type { Place } from "./types";
+import type { Mission, Place, Settings } from "./types";
 
 const PLACES_KEY = "places";
+const MISSIONS_KEY = "missions";
+const SETTINGS_KEY = "settings";
 
 export function newId(): string {
   return crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
-/** Метки в IndexedDB. Состояние в памяти, каждая правка сразу пишется в базу. */
-export function usePlaces() {
-  const [places, setPlaces] = useState<Place[]>([]);
+/** Список записей с id в IndexedDB. Состояние в памяти, каждая правка сразу пишется в базу. */
+function useList<T extends { id: string }>(key: string, what: string) {
+  const [items, setItems] = useState<T[]>([]);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    get<Place[]>(PLACES_KEY)
-      .then((p) => setPlaces(p ?? []))
-      .catch((e) => console.error("Не удалось прочитать метки", e))
+    get<T[]>(key)
+      .then((p) => setItems(p ?? []))
+      .catch((e) => console.error(`Не удалось прочитать ${what}`, e))
       .finally(() => setLoaded(true));
-  }, []);
+  }, [key, what]);
 
-  const commit = useCallback((fn: (prev: Place[]) => Place[]) => {
-    setPlaces((prev) => {
-      const next = fn(prev);
-      set(PLACES_KEY, next).catch((e) => console.error("Не удалось сохранить метки", e));
-      return next;
-    });
-  }, []);
+  const commit = useCallback(
+    (fn: (prev: T[]) => T[]) => {
+      setItems((prev) => {
+        const next = fn(prev);
+        set(key, next).catch((e) => console.error(`Не удалось сохранить ${what}`, e));
+        return next;
+      });
+    },
+    [key, what],
+  );
 
   const upsert = useCallback(
-    (p: Place) => commit((prev) => (prev.some((x) => x.id === p.id) ? prev.map((x) => (x.id === p.id ? p : x)) : [...prev, p])),
+    (p: T) => commit((prev) => (prev.some((x) => x.id === p.id) ? prev.map((x) => (x.id === p.id ? p : x)) : [...prev, p])),
     [commit],
   );
   const remove = useCallback((id: string) => commit((prev) => prev.filter((x) => x.id !== id)), [commit]);
 
-  return { places, loaded, upsert, remove };
+  return { items, loaded, upsert, remove, commit };
+}
+
+export function usePlaces() {
+  const { items, loaded, upsert, remove } = useList<Place>(PLACES_KEY, "метки");
+  return { places: items, loaded, upsert, remove };
+}
+
+export function useMissions() {
+  const { items, loaded, upsert, remove, commit } = useList<Mission>(MISSIONS_KEY, "миссии");
+  return { missions: items, loaded, upsert, remove, commit };
+}
+
+export function useSettings() {
+  const [settings, setSettings] = useState<Settings>({ vacation: false });
+  useEffect(() => {
+    get<Settings>(SETTINGS_KEY)
+      .then((v) => v && setSettings((s) => ({ ...s, ...v })))
+      .catch(() => {});
+  }, []);
+  const save = useCallback((patch: Partial<Settings>) => {
+    setSettings((s) => {
+      const next = { ...s, ...patch };
+      set(SETTINGS_KEY, next).catch((e) => console.error("Не удалось сохранить настройки", e));
+      return next;
+    });
+  }, []);
+  return { settings, save };
 }
 
 const WALLET_KEY = "wallet";

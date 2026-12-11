@@ -41,3 +41,53 @@ export interface Place {
   lon: number;
   note: string;
 }
+
+/** Навыки, которые качают миссии. */
+export const SKILLS = ["health", "career", "home", "money", "cook", "social"] as const;
+export type Skill = (typeof SKILLS)[number];
+
+export const SKILL_LABELS: Record<Skill, string> = {
+  health: "Здоровье",
+  career: "Карьера",
+  home: "Дом",
+  money: "Финансы",
+  cook: "Готовка",
+  social: "Общение",
+};
+
+/** Иконка навыка, когда у миссии нет метки. */
+export const SKILL_ICONS: Record<Skill, PlaceType> = {
+  health: "health",
+  career: "work",
+  home: "home",
+  money: "money",
+  cook: "cooking",
+  social: "social",
+};
+
+export type Stars = 1 | 2 | 3 | 4;
+
+/** Уровни миссий по звёздам; индекс 0 не используется. */
+export const TIER_LABELS = ["", "Мелкое дело", "Задание", "Миссия", "Сюжетная"] as const;
+
+export interface Mission {
+  id: string;
+  title: string;
+  stars: Stars;
+  skill: Skill;
+  /** Срок, "YYYY-MM-DD". Без срока миссия не просрочивается. */
+  deadline?: string;
+  placeId?: string;
+  note: string;
+  done: boolean;
+  /** День выполнения, "YYYY-MM-DD". */
+  doneAt?: string;
+  /** Время выполнения для сортировки журнала. */
+  doneTs?: number;
+  createdAt: string;
+}
+
+export interface Settings {
+  /** Больничный или отпуск: штрафы и розыск заморожены. */
+  vacation: boolean;
+}
