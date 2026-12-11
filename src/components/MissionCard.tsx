@@ -1,54 +1,58 @@
-import { SPHERE_LABELS, deadlineLabel, starsOf, xpFor, type Evidence } from "../game";
-import { iconUrl } from "../icons";
-import { SKILL_ICONS, SKILL_LABELS, TIER_LABELS, type Mission, type Place } from "../types";
-import { CheckIcon, SphereGlyph, TierStars } from "./ui";
+import { deadlineLabel, starsOf, type Evidence } from "../game";
+import type { Mission, Place } from "../types";
+import { CheckIcon, SkillGlyph, SphereGlyph, TierStars } from "./ui";
 
 interface Props {
   mission: Mission;
   place?: Place;
-  /** Есть, если миссия просрочена: карточка становится «Снять улику». */
+  /** Есть, если миссия просрочена: строка становится уликой. */
   evidence?: Evidence;
   onToggle: (m: Mission) => void;
   onOpen: (m: Mission) => void;
 }
 
-/** Карточка миссии: значок, уровень и навык, название, срок и награда, кнопка выполнения. */
+/**
+ * Строка миссии без карточки: слева серый значок навыка (или бордовая точка улики),
+ * название, одна серая строка подробностей, справа кружок выполнения.
+ * Награда XP в списке не показывается: она видна в форме и в заставке «Миссия пройдена».
+ */
 export default function MissionCard({ mission: m, place, evidence: ev, onToggle, onOpen }: Props) {
-  const s = starsOf(m);
   const dl = deadlineLabel(m);
   return (
-    <article className={`mcard${ev ? " ev" : ""}${m.done ? " done" : ""}`}>
-      {ev ? (
-        <span className="ev-dot big" aria-hidden="true">
-          <SphereGlyph sphere={ev.sphere} size={18} />
-        </span>
-      ) : (
-        <img className="mcard-icon" src={iconUrl(place?.type ?? (s === 4 ? "story" : SKILL_ICONS[m.skill]))} alt="" />
-      )}
-      <button className="mcard-body" onClick={() => onOpen(m)} aria-label={`Открыть: ${m.title}`}>
-        {ev ? (
-          <span className="mcard-tag ev-tag">СНЯТЬ УЛИКУ · {SPHERE_LABELS[ev.sphere].toUpperCase()}</span>
-        ) : (
-          <span className="mcard-tag">
-            <TierStars n={s} />
-            {TIER_LABELS[s]} · {SKILL_LABELS[m.skill]}
-          </span>
-        )}
-        <span className="mcard-title">{m.title}</span>
-        {ev && <span className="mcard-joke">{ev.joke}</span>}
-        <span className="mcard-meta">
-          {dl.text && <span className={`dl ${dl.tone}`}>{dl.text}</span>}
-          {place && <span className="mcard-place">{place.name}</span>}
-          {!m.done && <span className="mcard-xp">+{xpFor(m)} XP</span>}
+    <article className={`mrow${ev ? " ev" : ""}${m.done ? " done" : ""}`}>
+      <span className={ev ? "ev-dot" : "mrow-glyph"} aria-hidden="true">
+        {ev ? <SphereGlyph sphere={ev.sphere} size={15} /> : <SkillGlyph skill={m.skill} />}
+      </span>
+      <button className="mrow-body" onClick={() => onOpen(m)} aria-label={`Открыть: ${m.title}`}>
+        <span className="mrow-title">{m.title}</span>
+        <span className="mrow-sub">
+          {ev ? (
+            <>
+              <b className="over">{ev.daysLate} дн.</b>
+              <span className="dot">·</span>
+              {ev.joke}
+            </>
+          ) : (
+            <>
+              <TierStars n={starsOf(m)} size={11} />
+              {dl.text && (
+                <>
+                  <span className="dot">·</span>
+                  <b className={dl.tone}>{dl.text}</b>
+                </>
+              )}
+              {place && (
+                <>
+                  <span className="dot">·</span>
+                  {place.name}
+                </>
+              )}
+            </>
+          )}
         </span>
       </button>
-      <button
-        className="check"
-        aria-label={m.done ? "Вернуть в работу" : "Отметить выполненной"}
-        aria-pressed={m.done}
-        onClick={() => onToggle(m)}
-      >
-        {m.done && <CheckIcon />}
+      <button className="check" aria-label={m.done ? "Вернуть в работу" : "Отметить выполненной"} aria-pressed={m.done} onClick={() => onToggle(m)}>
+        <span>{m.done && <CheckIcon />}</span>
       </button>
     </article>
   );

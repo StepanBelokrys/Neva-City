@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { byDeadline, isOverdue, today, type Evidence } from "../game";
 import type { Mission, Place } from "../types";
 import MissionCard from "./MissionCard";
+import { Fab, TextTabs } from "./ui";
 
 type Seg = "active" | "over" | "done";
 
@@ -15,7 +16,7 @@ interface Props {
 }
 
 const EMPTY: Record<Seg, string> = {
-  active: "Активных миссий нет. Возьми новую и заработай XP.",
+  active: "Активных миссий нет. Нажми «+», чтобы взять новую.",
   over: "Просрочек нет, улик на тебя нет.",
   done: "Здесь появятся пройденные миссии.",
 };
@@ -41,24 +42,22 @@ export default function MissionsPage({ missions, places, evidences, onToggle, on
     list = [...ev, ...rest];
   }
 
-  const segs: { id: Seg; label: string; n: number }[] = [
-    { id: "active", label: "В РАБОТЕ", n: active.length },
-    { id: "over", label: "ПРОСРОЧЕНО", n: over.length },
-    { id: "done", label: "ПРОЙДЕНО", n: done.length },
-  ];
-
   return (
     <section className="page game-page" aria-label="Миссии">
-      <div className="segs three" role="tablist" aria-label="Список миссий">
-        {segs.map((s) => (
-          <button key={s.id} role="tab" aria-selected={seg === s.id} onClick={() => setSeg(s.id)}>
-            {s.label}
-            {s.n > 0 && <b className={s.id === "over" ? "hot" : ""}>{s.n}</b>}
-          </button>
-        ))}
+      <div className="page-head">
+        <TextTabs
+          label="Список миссий"
+          value={seg}
+          onChange={setSeg}
+          tabs={[
+            { id: "active", label: "В РАБОТЕ", count: active.length },
+            { id: "over", label: "ПРОСРОЧЕНО", count: over.length, hot: true },
+            { id: "done", label: "ПРОЙДЕНО", count: done.length },
+          ]}
+        />
       </div>
 
-      <div className="mlist">
+      <div className="rows">
         {list.length ? (
           list.map((m) => (
             <MissionCard
@@ -76,9 +75,7 @@ export default function MissionsPage({ missions, places, evidences, onToggle, on
       </div>
 
       <div className="page-fab">
-        <button className="btn btn-accent add-btn" onClick={onAdd}>
-          + МИССИЯ
-        </button>
+        <Fab label="Новая миссия" onClick={onAdd} />
       </div>
     </section>
   );

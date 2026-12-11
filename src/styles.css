@@ -59,16 +59,14 @@ button {
   background: none;
   font: 500 18px/1 var(--font-display);
   letter-spacing: 0.8px;
-  color: var(--ui-bar-ink);
-  opacity: 0.78;
-  transition: color 0.15s, opacity 0.15s;
+  color: var(--ui-muted);
+  transition: color 0.15s;
 }
 .tab {
   position: relative;
 }
 .tab[aria-current="page"] {
-  color: var(--ui-accent);
-  opacity: 1;
+  color: #fff;
 }
 /* Полоска под активной вкладкой, как в игре: сужается к краям и переливается
    от прозрачного по краям к светло-розовому в центре. */
@@ -518,7 +516,7 @@ button {
 }
 .hud-stars {
   display: flex;
-  gap: 3px;
+  gap: 2px;
   margin-bottom: 2px;
   filter: drop-shadow(0 1px 2px rgba(20, 24, 34, 0.9));
 }
@@ -560,9 +558,14 @@ button {
   background: var(--icon-teal);
   font-size: 8px;
 }
+.hud-unit {
+  font: 600 14px/1 var(--font-display);
+  opacity: 0.9;
+}
 .hud-rank {
   margin-top: 2px;
-  font: 800 12px/1.2 var(--font-sans);
+  font: 600 13px/1.2 var(--font-display);
+  letter-spacing: 0.4px;
   color: var(--icon-yellow);
 }
 
@@ -589,6 +592,10 @@ button {
   display: grid;
   place-items: center;
   opacity: 0.7;
+}
+.filter.on {
+  opacity: 1;
+  color: var(--ui-accent);
 }
 .filter[aria-pressed="true"] {
   opacity: 1;
@@ -660,105 +667,115 @@ button {
   z-index: 1;
 }
 
-/* ---------- Досье и Миссии ---------- */
+/* ---------- Досье и Миссии: без карточек и лишних подписей ---------- */
 .page.game-page {
-  background: #131b2e;
-  padding: var(--space-3) var(--space-3) 0;
+  background: var(--ui-bar);
+  padding: 0 20px;
   display: flex;
   flex-direction: column;
 }
 .game-page > * {
   flex: none;
 }
-.segs {
-  display: grid;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 12px;
-  background: #0e1424;
+.page-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
 }
-.segs.two {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.texttabs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 22px;
 }
-.segs.three {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.segs button {
+.texttabs button {
   min-height: 44px;
+  padding: 0;
   border: 0;
-  border-radius: 9px;
   background: none;
-  color: #aeb6c8;
-  font: 500 15px/1 var(--font-display);
-  letter-spacing: 0.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font: 500 14px/1 var(--font-display);
+  letter-spacing: 1px;
+  color: #6b7590;
+}
+.texttabs button[aria-selected="true"] {
+  color: #fff;
+}
+.texttabs span {
+  font: 600 12px/1 var(--font-sans);
+  letter-spacing: 0;
+  color: var(--ui-muted);
+}
+.texttabs span.hot {
+  color: #ff8fb1;
+}
+.icon-btn {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  margin-right: -10px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ui-muted);
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  white-space: nowrap;
 }
-.segs button[aria-selected="true"] {
-  background: #22304d;
-  color: #fff;
-}
-.segs b {
-  min-width: 20px;
-  padding: 2px 6px;
-  border-radius: var(--radius-pill);
-  background: #2e3b5c;
-  font: 800 11px/1.2 var(--font-sans);
-  color: #e8ecf4;
-}
-.segs b.hot {
-  background: #8c1d2b;
-  color: #fff;
-}
-
-/* Плашка розыска */
-.wanted-panel {
-  margin-top: var(--space-3);
-  padding: 16px 16px 18px;
-  border-radius: 20px;
-  background: #0e1424;
-  border: 1px solid #2a3756;
-}
-.wanted-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.wanted-head h1 {
-  margin: 0;
-  font: 500 14px/1 var(--font-display);
-  letter-spacing: 1.5px;
-  color: #aeb6c8;
+.icon-btn.accent {
+  color: var(--ui-accent);
 }
 .vac-badge {
   padding: 3px 8px;
   border-radius: 6px;
-  background: #24304b;
-  font: 700 11px/1.2 var(--font-display);
+  background: rgba(124, 196, 255, 0.12);
+  font: 600 11px/1.2 var(--font-display);
   letter-spacing: 0.8px;
   color: var(--icon-blue);
+}
+.menu-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+}
+.menu-pop {
+  position: absolute;
+  right: 0;
+  top: 46px;
+  z-index: 5;
+  width: min(300px, 100%);
+  padding: 4px;
+  border-radius: 16px;
+  background: #1a2236;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
+/* Розыск и состояние: без рамки, прямо на фоне */
+.hero {
+  margin-top: 12px;
 }
 .wanted-stars {
   display: flex;
   justify-content: flex-end;
   gap: 4px;
-  margin-top: 10px;
 }
 .wanted-stars.frozen {
-  opacity: 0.45;
+  opacity: 0.4;
 }
 .ev-row {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 2px;
-  margin: 4px -3px 0 0;
+  margin: 2px -4px 0 0;
 }
 .ev-hit {
-  width: 40px;
+  width: 34px;
   height: 44px;
   padding: 0;
   border: 0;
@@ -768,61 +785,39 @@ button {
   justify-content: center;
 }
 .ev-dot {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   flex: none;
   border-radius: 50%;
-  background: #8c1d2b;
+  background: var(--ui-evidence);
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.ev-dot.big {
-  width: 40px;
-  height: 40px;
-}
-.wanted-caption {
-  margin: 4px 0 0;
-  text-align: right;
-  font: 700 12px/1.4 var(--font-sans);
-  color: #aeb6c8;
-}
-.wanted-rule {
-  height: 1px;
-  background: #2a3756;
-  margin: 16px 0 14px;
+.ev-dot.small {
+  width: 26px;
+  height: 26px;
 }
 .prod {
   display: flex;
-  gap: 12px;
+  gap: 14px;
   align-items: center;
+  margin-top: 20px;
 }
 .prod-face {
-  width: 52px;
-  height: 52px;
+  width: 58px;
+  height: 58px;
   flex: none;
 }
 .prod-main {
   flex: 1;
   min-width: 0;
 }
-.prod-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-}
-.prod-label {
-  font: 700 11px var(--font-sans);
-  letter-spacing: 0.3px;
-  color: #aeb6c8;
-}
 .prod-name {
-  font: 700 18px/1 var(--font-display);
-  text-align: right;
+  font: 600 30px/1 var(--font-display);
+  letter-spacing: 0.5px;
 }
 .prod-scale {
-  position: relative;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 4px;
@@ -830,223 +825,192 @@ button {
 }
 .prod-scale i {
   display: block;
-  height: 6px;
-  border-radius: 3px;
+  height: 4px;
+  border-radius: 2px;
 }
 .prod-scale i.dim {
-  opacity: 0.22;
+  background: #fff;
+  opacity: 0.12;
 }
 .prod-scale i.cur {
-  box-shadow: 0 0 8px currentColor;
-}
-.prod-marker {
-  position: absolute;
-  top: -9px;
-  margin-left: -5px;
-}
-.prod-legend {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 6px;
-  font: 700 11px var(--font-sans);
-  color: #7f8aa3;
+  box-shadow: 0 0 10px currentColor;
 }
 
-/* Задания */
-.tasks {
-  margin-top: 24px;
+/* Строки миссий: тонкие разделители вместо карточек */
+.rows {
+  margin-top: 26px;
+  border-bottom: 1px solid var(--ui-rule);
 }
-.tasks-head {
-  display: flex;
-  justify-content: space-between;
+.mrow {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 44px;
+  gap: 14px;
   align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--ui-rule);
 }
-.tasks-head h2 {
-  margin: 0;
-  font: 700 15px/1 var(--font-display);
-  letter-spacing: 1px;
-  color: var(--icon-yellow);
-}
-.mlist {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 10px;
-}
-.mcard {
+.mrow-glyph {
+  width: 28px;
+  height: 28px;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 14px;
-  background: #22304d;
+  justify-content: center;
+  color: var(--ui-muted);
 }
-.mcard.ev {
-  background: #2a2236;
-  border: 1px solid #5a3a55;
-}
-.mcard.done {
-  opacity: 0.7;
-}
-.mcard.done .mcard-title {
-  text-decoration: line-through;
-}
-.mcard-icon {
-  width: 40px;
-  height: 40px;
-  flex: none;
-}
-.mcard-body {
-  flex: 1;
+.mrow-body {
   min-width: 0;
-  padding: 0;
+  padding: 4px 0;
   border: 0;
   background: none;
   color: inherit;
   text-align: left;
   display: block;
 }
-.mcard-tag {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font: 700 12px/1.3 var(--font-sans);
-  color: #aeb6c8;
+.mrow-title {
+  display: block;
+  font: 700 16px/1.3 var(--font-sans);
+  color: #fff;
+  overflow-wrap: anywhere;
 }
-.mcard-tag.ev-tag {
-  font: 800 11px/1.3 var(--font-sans);
-  letter-spacing: 0.4px;
-  color: #ff9cc2;
+.mrow.done .mrow-title {
+  color: var(--ui-muted);
+  text-decoration: line-through;
+  text-decoration-color: rgba(138, 147, 168, 0.6);
+}
+.mrow-sub {
+  display: block;
+  margin-top: 3px;
+  font: 500 13px/1.4 var(--font-sans);
+  color: var(--ui-muted);
+}
+.mrow-sub .tier-stars {
+  color: var(--ui-muted);
+  vertical-align: -1px;
+}
+.mrow-sub .dot {
+  margin: 0 6px;
+  opacity: 0.6;
+}
+.mrow-sub b {
+  font-weight: 700;
+  color: #c6ccda;
+}
+.mrow-sub b.soon {
+  color: var(--ui-accent);
+}
+.mrow-sub b.over {
+  color: #ff8fb1;
 }
 .tier-stars {
   display: inline-flex;
   gap: 1px;
 }
-.mcard-title {
-  display: block;
-  margin-top: 2px;
-  font: 800 15px/1.25 var(--font-sans);
-  color: #fff;
-  overflow-wrap: anywhere;
-}
-.mcard-joke {
-  display: block;
-  margin-top: 4px;
-  font: 700 12px/1.35 var(--font-sans);
-  color: #aeb6c8;
-}
-.mcard-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-  font: 700 12px/1.3 var(--font-sans);
-}
-.mcard-meta:empty {
-  display: none;
-}
-.dl {
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: #2e3b5c;
-  color: #e8ecf4;
-  font-weight: 800;
-}
-.dl.soon {
-  background: #4a3a17;
-  color: var(--icon-yellow);
-}
-.dl.over {
-  background: #5a1e2b;
-  color: #ffb3c6;
-}
-.mcard-place {
-  color: #aeb6c8;
-}
-.mcard-xp {
-  color: var(--icon-teal);
-}
 .check {
   width: 44px;
   height: 44px;
-  flex: none;
+  margin-right: -10px;
   padding: 0;
-  border-radius: 50%;
-  border: 2px solid #4a5878;
+  border: 0;
   background: none;
-  color: #131b2e;
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.mcard.ev .check {
-  border-color: #6a4a66;
+.check > span {
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid #4a5878;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  transition: background 0.15s, border-color 0.15s, transform 0.15s;
 }
-.check[aria-pressed="true"] {
-  background: var(--icon-teal);
-  border-color: var(--icon-teal);
+.check:active > span {
+  transform: scale(0.86);
+}
+.check[aria-pressed="true"] > span {
+  background: var(--ui-accent);
+  border-color: var(--ui-accent);
+}
+.check svg {
+  width: 14px;
+  height: 14px;
 }
 .empty {
-  margin: 18px 4px;
-  text-align: center;
-  font-size: 14px;
-  color: #aeb6c8;
+  margin: 22px 0;
+  font: 500 14px/1.5 var(--font-sans);
+  color: var(--ui-muted);
 }
-.link-btn {
-  display: block;
+.more-link {
+  align-self: flex-start;
   min-height: 44px;
-  margin-top: 4px;
   padding: 0;
   border: 0;
   background: none;
-  font: 700 14px/1 var(--font-display);
-  letter-spacing: 0.5px;
-  color: var(--ui-accent);
-  text-align: left;
-}
-.link-btn.small {
-  margin: 0;
-  font-size: 13px;
+  font: 600 14px var(--font-sans);
+  color: var(--ui-muted);
 }
 .sheet-section-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
+.sheet .rows {
+  margin-top: 6px;
+}
+
+/* Главная кнопка «+» */
 .page-fab {
   position: sticky;
   bottom: calc(var(--space-6) + env(safe-area-inset-bottom));
   margin-top: auto;
-  padding-top: var(--space-4);
+  padding-top: 28px;
   display: flex;
   justify-content: center;
   pointer-events: none;
 }
-.page-fab > * {
+.fab {
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ui-accent);
+  box-shadow: 0 10px 28px rgba(240, 122, 169, 0.38), 0 0 0 6px rgba(15, 21, 36, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   pointer-events: auto;
+  transition: transform 0.12s;
 }
+.fab:active {
+  transform: scale(0.93);
+}
+.add-bar .fab {
+  box-shadow: 0 8px 24px rgba(10, 14, 24, 0.35);
+}
+
+/* Переключатель больничного в меню «⋯» */
 .switch-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 24px 0 32px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: #0e1424;
-  border: 1px solid #2a3756;
+  padding: 12px;
 }
 .switch-title {
   display: block;
-  font: 800 14px/1.3 var(--font-sans);
+  font: 700 15px/1.3 var(--font-sans);
   color: #fff;
 }
 .switch-text {
   display: block;
   margin-top: 2px;
-  font: 700 12px/1.35 var(--font-sans);
-  color: #aeb6c8;
+  font: 500 13px/1.35 var(--font-sans);
+  color: var(--ui-muted);
 }
 .switch-row input[role="switch"] {
   appearance: none;
@@ -1080,21 +1044,36 @@ button {
 
 /* Навыки */
 .skills {
-  margin: 16px 0 32px;
+  margin-top: 16px;
 }
 .skills-total {
-  margin: 0 0 4px;
-  font: 700 13px/1.4 var(--font-sans);
-  color: #aeb6c8;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
 }
-.skills-total b {
+.skills-xp {
+  font: 600 34px/1 var(--font-display);
   color: #fff;
 }
+.skills-unit {
+  font: 600 14px/1 var(--font-display);
+  color: var(--ui-muted);
+}
+.skills-meta {
+  margin-left: auto;
+  font: 500 13px var(--font-sans);
+  color: var(--ui-muted);
+}
+.skills .rows {
+  margin: 20px 0 32px;
+}
 .skill {
-  margin-top: 8px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: #22304d;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding: 16px 0;
+  border-top: 1px solid var(--ui-rule);
 }
 .skill-top {
   display: flex;
@@ -1102,30 +1081,29 @@ button {
   align-items: baseline;
 }
 .skill-name {
-  font: 800 15px var(--font-sans);
+  font: 700 16px var(--font-sans);
   color: #fff;
 }
 .skill-lvl {
-  font: 700 16px/1 var(--font-display);
-  color: var(--icon-yellow);
+  font: 600 18px/1 var(--font-display);
+  color: #fff;
+}
+.skill-lvl small {
+  font: 500 12px var(--font-sans);
+  color: var(--ui-muted);
 }
 .skill-bar {
-  height: 8px;
+  height: 4px;
   margin-top: 10px;
-  border-radius: 4px;
-  background: #131b2e;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.1);
   overflow: hidden;
 }
 .skill-bar i {
   display: block;
   height: 100%;
-  border-radius: 4px;
+  border-radius: 2px;
   background: var(--ui-accent);
-}
-.skill-xp {
-  margin-top: 6px;
-  font: 700 12px var(--font-sans);
-  color: #aeb6c8;
 }
 
 /* Форма миссии поверх вкладок */
@@ -1146,7 +1124,7 @@ button {
   padding: 8px 10px;
   border-radius: var(--radius-md);
   border: 2px solid transparent;
-  background: #24304b;
+  background: rgba(255, 255, 255, 0.06);
   color: #fff;
   display: flex;
   flex-direction: column;
@@ -1157,11 +1135,14 @@ button {
 .tier-grid button.on,
 .pill-grid button.on {
   border-color: var(--ui-accent);
-  background: #2e3b5c;
+  background: rgba(240, 122, 169, 0.12);
   color: #fff;
 }
+.tier-grid .tier-stars {
+  color: var(--icon-yellow);
+}
 .tier-name {
-  font: 800 14px/1.2 var(--font-sans);
+  font: 700 14px/1.2 var(--font-sans);
 }
 .tier-xp {
   font: 700 12px/1.2 var(--font-sans);
@@ -1183,9 +1164,9 @@ button {
   padding: 0 4px;
   border-radius: var(--radius-md);
   border: 2px solid transparent;
-  background: #24304b;
+  background: rgba(255, 255, 255, 0.06);
   color: #e8ecf4;
-  font: 700 13px/1.2 var(--font-sans);
+  font: 600 13px/1.2 var(--font-sans);
 }
 .date-input {
   margin-top: var(--space-2);
@@ -1235,15 +1216,4 @@ button {
   color: #fff;
   font: 700 14px/1 var(--font-display);
   letter-spacing: 0.6px;
-}
-@media (max-width: 375px) {
-  .segs button {
-    font-size: 13.5px;
-    gap: 4px;
-    letter-spacing: 0.3px;
-  }
-  .segs b {
-    min-width: 18px;
-    padding: 2px 5px;
-  }
 }

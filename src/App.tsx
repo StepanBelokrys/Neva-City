@@ -8,6 +8,7 @@ import DossierPage from "./components/DossierPage";
 import MissionsPage from "./components/MissionsPage";
 import MissionForm from "./components/MissionForm";
 import PassedBanner from "./components/PassedBanner";
+import { Fab } from "./components/ui";
 import { newId, useMissions, usePlaces, useSettings, useWallet } from "./store";
 import { isOverdue, summarize, today, xpFor } from "./game";
 import { SKILL_LABELS, type Mission, type Place } from "./types";
@@ -151,9 +152,7 @@ export default function App() {
                 </button>
               </>
             ) : (
-              <button className="btn btn-accent add-btn" onClick={() => pickCenter.current?.()}>
-                + МЕТКА
-              </button>
+              <Fab label="Поставить метку в прицел" onClick={() => pickCenter.current?.()} />
             )}
           </div>
         )}

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { PlaceType } from "../types";
 
 export interface FilterGroup {
@@ -25,8 +25,30 @@ interface Props {
   onChange: (id: string) => void;
 }
 
-/** Вертикальная полоса фильтров слева, как в меню карты игры. */
+/**
+ * Фильтр меток одной кнопкой: показывает значок выбранной группы,
+ * по нажатию раскрывается вертикальная полоса всех групп, выбор сворачивает её.
+ */
 export default function MapFilters({ active, onChange }: Props) {
+  const [open, setOpen] = useState(false);
+  const cur = FILTERS.find((f) => f.id === active) ?? FILTERS[0];
+  if (!open) {
+    return (
+      <div className="filters">
+        <button
+          className={`filter${active !== "all" ? " on" : ""}`}
+          aria-label={`Фильтр меток: ${cur.label}`}
+          title={cur.label}
+          aria-expanded={false}
+          onClick={() => setOpen(true)}
+        >
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+            {cur.icon}
+          </svg>
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="filters" role="toolbar" aria-label="Фильтр меток">
       {FILTERS.map((f) => (
@@ -36,7 +58,10 @@ export default function MapFilters({ active, onChange }: Props) {
           aria-label={f.label}
           title={f.label}
           aria-pressed={active === f.id}
-          onClick={() => onChange(f.id)}
+          onClick={() => {
+            onChange(f.id);
+            setOpen(false);
+          }}
         >
           <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
             {f.icon}

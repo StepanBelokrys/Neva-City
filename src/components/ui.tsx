@@ -1,15 +1,16 @@
 import type { Sphere } from "../game";
+import type { Skill } from "../types";
 import { STATES, type ProductivityState } from "../productivity";
 
 const STAR = "M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z";
 
-/** Звезда уровня миссии (жёлтая) для карточек и формы. */
+/** Звёзды уровня миссии; цвет берётся из CSS (серые в списке, жёлтые в форме). */
 export function TierStars({ n, size = 12 }: { n: number; size?: number }) {
   return (
     <span className="tier-stars" aria-hidden="true">
       {Array.from({ length: n }, (_, i) => (
         <svg key={i} width={size} height={size} viewBox="0 0 24 24">
-          <path d={STAR} fill="var(--icon-yellow)" />
+          <path d={STAR} fill="currentColor" />
         </svg>
       ))}
     </span>
@@ -118,4 +119,57 @@ export function plural(n: number, one: string, few: string, many: string): strin
   if (a === 1 && b !== 11) return one;
   if (a >= 2 && a <= 4 && (b < 12 || b > 14)) return few;
   return many;
+}
+
+const SKILL_PATHS: Record<Skill, string> = {
+  health: "M3 12h4l2-5 4 10 2-5h6",
+  career: "M3.5 9.5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM9 7.5V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5v2M3.5 12.5h17",
+  home: "M4 11.5L12 5l8 6.5M6.5 9.5V19h11V9.5M10 19v-5h4v5",
+  money: "M8 20V4h5.5a4 4 0 0 1 0 8H6M6 16h8",
+  cook: "M4 11h16M5 11v3a5 5 0 0 0 5 5h4a5 5 0 0 0 5-5v-3M9.5 8c0-1.2 1-1.6 1-3M14 8c0-1.2 1-1.6 1-3",
+  social: "M5 5.5h14v9.5H10.5L6.5 18.5V15H5z",
+};
+
+/** Серый контурный значок навыка для строк списка. */
+export function SkillGlyph({ skill, size = 20 }: { skill: Skill; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={SKILL_PATHS[skill]} />
+    </svg>
+  );
+}
+
+/** Главная круглая кнопка «+»: подпись не нужна, смысл в aria-label. */
+export function Fab({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button className="fab" aria-label={label} title={label} onClick={onClick}>
+      <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 5v14M5 12h14" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
+      </svg>
+    </button>
+  );
+}
+
+/** Подвкладки простым текстом, без плашки: активная белая. */
+export function TextTabs<T extends string>({
+  tabs,
+  value,
+  onChange,
+  label,
+}: {
+  tabs: { id: T; label: string; count?: number; hot?: boolean }[];
+  value: T;
+  onChange: (id: T) => void;
+  label: string;
+}) {
+  return (
+    <div className="texttabs" role="tablist" aria-label={label}>
+      {tabs.map((t) => (
+        <button key={t.id} role="tab" aria-selected={value === t.id} onClick={() => onChange(t.id)}>
+          {t.label}
+          {!!t.count && <span className={t.hot ? "hot" : ""}>{t.count}</span>}
+        </button>
+      ))}
+    </div>
+  );
 }

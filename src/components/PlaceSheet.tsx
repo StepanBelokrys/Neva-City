@@ -34,22 +34,23 @@ export default function PlaceSheet({ place, distanceKm, onClose, onEdit, onDelet
           <h1>{place.name}</h1>
         </div>
       </div>
-      <div className="chips">
-        {distanceKm !== null && <span className="chip">{fmtKm(distanceKm)} от тебя</span>}
-        <span className="chip">
-          {place.lat.toFixed(5)}, {place.lon.toFixed(5)}
-        </span>
-      </div>
+      {distanceKm !== null && (
+        <div className="chips">
+          <span className="chip">{fmtKm(distanceKm)} от тебя</span>
+        </div>
+      )}
       {place.note && <p className="note">{place.note}</p>}
       <div className="sheet-section">
         <div className="sheet-section-head">
           <span className="caption">Миссии здесь</span>
-          <button className="link-btn small" onClick={onAddMission}>
-            + МИССИЯ ЗДЕСЬ
+          <button className="icon-btn accent" aria-label="Новая миссия здесь" title="Новая миссия здесь" onClick={onAddMission}>
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+            </svg>
           </button>
         </div>
         {missions.length ? (
-          <div className="mlist">
+          <div className="rows">
             {missions.map((m) => (
               <MissionCard
                 key={m.id}
