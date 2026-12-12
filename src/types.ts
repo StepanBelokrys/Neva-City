@@ -16,10 +16,16 @@ export const PLACE_TYPES = [
 
 export type PlaceType = (typeof PLACE_TYPES)[number];
 
+/**
+ * Что можно выбрать при постановке метки. Пока две: дом и метка-заглушка (капля),
+ * остальные типы остаются только для старых меток и рисуются каплей.
+ */
+export const PICKABLE_TYPES: PlaceType[] = ["home", "mission"];
+
 export const PLACE_LABELS: Record<PlaceType, string> = {
   home: "Дом",
   work: "Работа",
-  mission: "Миссия",
+  mission: "Метка",
   grocery: "Продукты",
   cafe: "Кафе",
   cooking: "Готовка",
@@ -42,4 +48,6 @@ export interface Place {
   note: string;
   /** Когда поставлена: свежие метки помечены «НОВАЯ». */
   createdAt?: number;
+  /** Временно, пока нет миссий: у дома есть задание, метка розовая. */
+  hasTask?: boolean;
 }

@@ -581,7 +581,7 @@ button {
 }
 .type-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  grid-template-columns: 1fr 1fr;
   gap: 6px;
   margin-top: var(--space-1);
 }
@@ -597,6 +597,23 @@ button {
 }
 .type-grid button {
   color: #fff;
+  gap: 8px;
+  font: 700 16px/1 var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: var(--space-2);
+  font-weight: 600;
+}
+.check input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--home-task);
 }
 .type-grid button.on {
   border-color: var(--ui-accent);
@@ -748,6 +765,38 @@ button {
 .far .place-pin:not(.selected) .place-marker {
   width: 20px;
   height: 25px;
+}
+/* Дом: квадрат-выноска 100×114.6 */
+.place-marker.home {
+  width: 32px;
+  height: 36.7px;
+}
+.near .place-marker.home,
+.place-pin.selected .place-marker.home {
+  width: 40px;
+  height: 45.8px;
+}
+.far .place-pin:not(.selected) .place-marker.home {
+  width: 24px;
+  height: 27.5px;
+}
+.place-marker.home .pin-svg {
+  filter: none;
+}
+.place-marker.home .pin-ring,
+.place-marker.home .pin-ring-shadow {
+  stroke-dasharray: 144 57;
+  transform-origin: 50px 49px;
+}
+.place-marker.home .pin-ring {
+  stroke-width: 7.5;
+}
+.place-marker.home .pin-ring-shadow {
+  stroke-width: 15;
+}
+.pin-card-anchor.is-home .pin-distance {
+  left: -31px;
+  top: 70px;
 }
 .far .place-pin:not(.selected) .place-badge {
   display: none;

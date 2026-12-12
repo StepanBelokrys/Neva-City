@@ -1,6 +1,6 @@
 import { useState } from "react";
 import PlaceGlyph from "./PlaceGlyph";
-import { PLACE_LABELS, PLACE_TYPES, type Place, type PlaceType } from "../types";
+import { PICKABLE_TYPES, PLACE_LABELS, type Place, type PlaceType } from "../types";
 import Sheet from "./Sheet";
 
 interface Props {
@@ -14,10 +14,11 @@ export default function PlaceForm({ initial, isNew, onSave, onCancel }: Props) {
   const [type, setType] = useState<PlaceType>(initial.type);
   const [name, setName] = useState(initial.name);
   const [note, setNote] = useState(initial.note);
+  const [hasTask, setHasTask] = useState(!!initial.hasTask);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    onSave({ ...initial, type, name: name.trim() || PLACE_LABELS[type], note: note.trim() });
+    onSave({ ...initial, type, name: name.trim() || PLACE_LABELS[type], note: note.trim(), hasTask: type === "home" ? hasTask : undefined });
   }
 
   return (
@@ -29,9 +30,9 @@ export default function PlaceForm({ initial, isNew, onSave, onCancel }: Props) {
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder={PLACE_LABELS[type]} maxLength={80} />
         </label>
         <div className="field">
-          <span className="caption">Тип: {PLACE_LABELS[type]}</span>
+          <span className="caption">Тип</span>
           <div className="type-grid" role="radiogroup" aria-label="Тип метки">
-            {PLACE_TYPES.map((t) => (
+            {PICKABLE_TYPES.map((t) => (
               <button
                 type="button"
                 key={t}
@@ -41,11 +42,18 @@ export default function PlaceForm({ initial, isNew, onSave, onCancel }: Props) {
                 className={t === type ? "on" : ""}
                 onClick={() => setType(t)}
               >
-                <PlaceGlyph type={t} size={24} />
+                <PlaceGlyph type={t} size={22} />
+                <span>{PLACE_LABELS[t]}</span>
               </button>
             ))}
           </div>
         </div>
+        {type === "home" && (
+          <label className="check">
+            <input type="checkbox" checked={hasTask} onChange={(e) => setHasTask(e.target.checked)} />
+            <span>Есть задание (метка розовая)</span>
+          </label>
+        )}
         <label className="field">
           <span className="caption">Заметка</span>
           <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={500} />

@@ -10,7 +10,7 @@ import type { Place } from "../types";
 import { Trees } from "./trees";
 import { Districts } from "./districts";
 import { DistrictLabels } from "./districtLabels";
-import { pinSvg } from "./pin";
+import { homeSvg, pinSvg } from "./pin";
 import PinCard from "../components/PinCard";
 
 // Vite не знает, где лежит воркер MapLibre 6: даём ему ссылку явно.
@@ -65,9 +65,10 @@ function markerEl(place: Place, count: number): { root: HTMLElement; button: HTM
   root.className = "place-pin";
   const el = document.createElement("button");
   el.type = "button";
-  el.className = "place-marker";
+  const home = place.type === "home";
+  el.className = home ? "place-marker home" : "place-marker";
   el.setAttribute("aria-label", place.name);
-  el.innerHTML = pinSvg(place.type);
+  el.innerHTML = home ? homeSvg(!!place.hasTask || count > 0) : pinSvg(place.type);
   if (count > 0) {
     const b = document.createElement("span");
     b.className = "place-badge";
@@ -351,7 +352,7 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
     for (const p of places) {
       seen.add(p.id);
       const count = missionCount(p.id);
-      const sig = `${p.type}|${p.name}|${count}`;
+      const sig = `${p.type}|${p.name}|${count}|${p.hasTask ? 1 : 0}`;
       const cur = markers.current.get(p.id);
       if (cur && cur.sig === sig) {
         cur.marker.setLngLat([p.lon, p.lat]);
@@ -398,7 +399,11 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
       setDistrict(null);
       return;
     }
-    if (!cardMarker.current) cardMarker.current = new maplibregl.Marker({ element: cardEl, anchor: "top-left", offset: [28, -72] });
+    // Плашка встаёт по центру головы метки: у капли голова выше, у дома ниже.
+    const home = p.type === "home";
+    if (!cardMarker.current) cardMarker.current = new maplibregl.Marker({ element: cardEl, anchor: "top-left" });
+    cardMarker.current.setOffset(home ? [31, -66] : [28, -72]);
+    cardEl.classList.toggle("is-home", home);
     cardMarker.current.setLngLat([p.lon, p.lat]).addTo(map);
     setDistrict(districts.current?.find(p.lon, p.lat)?.name ?? null);
     const c = map.getContainer();
