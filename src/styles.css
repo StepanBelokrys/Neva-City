@@ -205,7 +205,7 @@ button {
   width: min(256px, calc(100vw - 100px));
   padding: 10px 12px 11px;
   /* Чуть прозрачная, как в референсе: сквозь плашку едва видна карта. */
-  background: color-mix(in srgb, var(--pin-card) 86%, transparent);
+  background: color-mix(in srgb, var(--pin-card) 91%, transparent);
   -webkit-backdrop-filter: blur(1.5px);
   backdrop-filter: blur(1.5px);
   border-top: 3px solid var(--pin-accent);
