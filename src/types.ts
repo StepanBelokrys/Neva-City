@@ -13,6 +13,7 @@ export const PLACE_TYPES = [
   "study",
   "social",
   "clothes",
+  "bar",
 ] as const;
 
 export type PlaceType = (typeof PLACE_TYPES)[number];
@@ -21,7 +22,7 @@ export type PlaceType = (typeof PLACE_TYPES)[number];
  * Что можно выбрать при постановке метки: типы, для которых Степан нарисовал иконку,
  * и капля-заглушка. Остальные типы остаются только для старых меток и рисуются каплей.
  */
-export const PICKABLE_TYPES: PlaceType[] = ["home", "grocery", "cafe", "clothes", "money", "mission"];
+export const PICKABLE_TYPES: PlaceType[] = ["home", "grocery", "cafe", "bar", "clothes", "mission"];
 
 export const PLACE_LABELS: Record<PlaceType, string> = {
   home: "Дом",
@@ -34,10 +35,11 @@ export const PLACE_LABELS: Record<PlaceType, string> = {
   gym: "Спорт",
   gift: "Подарок",
   wish: "Хочу сюда",
-  money: "Банк",
+  money: "Финансы",
   study: "Учёба",
   social: "Общение",
   clothes: "Одежда",
+  bar: "Бар",
 };
 
 

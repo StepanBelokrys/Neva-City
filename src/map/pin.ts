@@ -19,6 +19,7 @@ export const GLYPH: Record<PlaceType, string> = {
   money: "M9 20V4h4.5a4 4 0 0 1 0 8H7M7 16h8",
   study: "M4 5.5c3-1 5.5-.7 8 1 2.5-1.7 5-2 8-1V19c-3-1-5.5-.7-8 1-2.5-1.7-5-2-8-1zM12 6.5V20",
   clothes: "M9 4.5 4 7l1.5 4.5H8V20h8v-8.5h2.5L20 7l-5-2.5c-.5 1.5-1.7 2.3-3 2.3S9.5 6 9 4.5z",
+  bar: "M10 3h4M10.5 6h3v3l3 2.5V21h-9V11.5l3-2.5z",
   social:
     "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3.5 19c.5-3.5 2.6-5 5.5-5s5 1.5 5.5 5M16 11a2.5 2.5 0 1 0 0-5M17.5 14c1.8.4 2.8 1.8 3 4.5",
 };
@@ -42,9 +43,10 @@ const BUBBLE_BODY =
 /** Силуэт внутри выноски: SVG-разметка цветом currentColor. */
 export const BUBBLE_GLYPH: Partial<Record<PlaceType, string>> = {
   home: '<path d="M50 15.8L82.8 42.7V83.2H62.7V60.2H37.3V83.2H17.2V42.7z" fill="currentColor"/>',
-  // Банк: крыша-треугольник контуром, карниз, корпус-трапеция с тремя прорезями.
-  money:
-    '<path d="M19.5 46 50 21.2 80.5 46" fill="none" stroke="currentColor" stroke-width="4.8" stroke-linejoin="miter"/>' +
+  // Магазин: корзинка. Ручка домиком над серединой (концы ближе к центру, чем края корзинки),
+  // ободок и корзинка-трапеция с тремя прорезями.
+  grocery:
+    '<path d="M27.5 45.5 50 22.6 72.5 45.5" fill="none" stroke="currentColor" stroke-width="4.8" stroke-linejoin="miter"/>' +
     '<path fill="currentColor" fill-rule="evenodd" d="M17 44.4H83V48.6H80.2L72.6 81.2H27.4L19.8 48.6H17zM34.3 48.6V77.4H40.9V48.6zM46.7 48.6V77.4H53.3V48.6zM59.1 48.6V77.4H65.7V48.6z"/>',
   // Одежда: футболка.
   clothes:
@@ -53,8 +55,8 @@ export const BUBBLE_GLYPH: Partial<Record<PlaceType, string>> = {
   cafe:
     '<path fill="currentColor" d="M22.2 16H26.8V43H33.8V16H38.4V43H45.2V16H49.6V49.6L41.6 54.4V80.6H31.6V54.4L22.2 49.6z"/>' +
     '<path fill="currentColor" d="M77.2 17.2V80.6H67.6V53.6H61.2V31.2C61.8 24.6 66.2 19.4 72.2 17.9z"/>',
-  // Магазин: бутылка с крышечкой и этикеткой.
-  grocery:
+  // Бар: бутылка с крышечкой и этикеткой.
+  bar:
     '<rect x="45.4" y="17.4" width="9.2" height="3.6" fill="currentColor"/>' +
     '<rect x="45.4" y="26.6" width="9.2" height="12" fill="currentColor"/>' +
     '<path d="M34.4 80.6V48.4Q34.4 45 37 43.2L45.6 38H54.4L63 43.2Q65.6 45 65.6 48.4V80.6z" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>' +
