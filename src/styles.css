@@ -766,32 +766,32 @@ button {
   width: 20px;
   height: 25px;
 }
-/* Дом: квадрат-выноска 100×114.6 */
-.place-marker.home {
+/* Выноски по рисункам Степана: 100×114.6 */
+.place-marker.bubble {
   width: 32px;
   height: 36.7px;
 }
-.near .place-marker.home,
-.place-pin.selected .place-marker.home {
+.near .place-marker.bubble,
+.place-pin.selected .place-marker.bubble {
   width: 40px;
   height: 45.8px;
 }
-.far .place-pin:not(.selected) .place-marker.home {
+.far .place-pin:not(.selected) .place-marker.bubble {
   width: 24px;
   height: 27.5px;
 }
-.place-marker.home .pin-svg {
+.place-marker.bubble .pin-svg {
   filter: none;
 }
-.place-marker.home .pin-ring,
-.place-marker.home .pin-ring-shadow {
+.place-marker.bubble .pin-ring,
+.place-marker.bubble .pin-ring-shadow {
   stroke-dasharray: 144 57;
   transform-origin: 50px 49px;
 }
-.place-marker.home .pin-ring {
+.place-marker.bubble .pin-ring {
   stroke-width: 7.5;
 }
-.place-marker.home .pin-ring-shadow {
+.place-marker.bubble .pin-ring-shadow {
   stroke-width: 15;
 }
 .pin-card-anchor.is-home .pin-distance {
@@ -807,11 +807,12 @@ button {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 30px;
-  height: 30px;
-  margin: -15px 0 0 -15px;
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
   pointer-events: none;
   z-index: 1;
+  filter: drop-shadow(0 1px 1.5px rgba(20, 22, 40, 0.3));
 }
 
 /* Округ под прицелом, как название района в углу карты ГТА */

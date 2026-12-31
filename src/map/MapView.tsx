@@ -10,7 +10,7 @@ import type { Place } from "../types";
 import { Trees } from "./trees";
 import { Districts } from "./districts";
 import { DistrictLabels } from "./districtLabels";
-import { homeSvg, pinSvg } from "./pin";
+import { bubbleSvg, hasBubble, pinSvg } from "./pin";
 import PinCard from "../components/PinCard";
 
 // Vite не знает, где лежит воркер MapLibre 6: даём ему ссылку явно.
@@ -65,10 +65,10 @@ function markerEl(place: Place, count: number): { root: HTMLElement; button: HTM
   root.className = "place-pin";
   const el = document.createElement("button");
   el.type = "button";
-  const home = place.type === "home";
-  el.className = home ? "place-marker home" : "place-marker";
+  const bubble = hasBubble(place.type);
+  el.className = bubble ? "place-marker bubble" : "place-marker";
   el.setAttribute("aria-label", place.name);
-  el.innerHTML = home ? homeSvg(!!place.hasTask || count > 0) : pinSvg(place.type);
+  el.innerHTML = bubble ? bubbleSvg(place.type, !!place.hasTask || count > 0) : pinSvg(place.type);
   if (count > 0) {
     const b = document.createElement("span");
     b.className = "place-badge";
@@ -400,7 +400,7 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
       return;
     }
     // Плашка встаёт по центру головы метки: у капли голова выше, у дома ниже.
-    const home = p.type === "home";
+    const home = hasBubble(p.type);
     if (!cardMarker.current) cardMarker.current = new maplibregl.Marker({ element: cardEl, anchor: "top-left" });
     cardMarker.current.setOffset(home ? [31, -66] : [28, -72]);
     cardEl.classList.toggle("is-home", home);
@@ -443,12 +443,19 @@ export default function MapView({ places, selectedId, addMode, draft, missionCou
       <div ref={box} className="map" />
       {/* Прицел в центре карты, как в меню карты в игре: «+ Метка» ставит метку сюда. */}
       {area && <div className="area-name">{area}</div>}
-      <svg className="reticle" viewBox="0 0 30 30" aria-hidden="true">
-        <g fill="none" strokeLinecap="round">
-          <path d="M15 4 A11 11 0 0 1 24.5 9.5 M26 15 A11 11 0 0 1 20.5 24.5 M15 26 A11 11 0 0 1 5.5 20.5 M4 15 A11 11 0 0 1 9.5 5.5" stroke="#1d1622" strokeOpacity=".35" strokeWidth="3" />
-          <path d="M15 4 A11 11 0 0 1 24.5 9.5 M26 15 A11 11 0 0 1 20.5 24.5 M15 26 A11 11 0 0 1 5.5 20.5 M4 15 A11 11 0 0 1 9.5 5.5" stroke="#fbf6ea" strokeWidth="1.5" />
-        </g>
-        <circle cx="15" cy="15" r="2" fill="#fbf6ea" stroke="#1d1622" strokeOpacity=".45" strokeWidth="1" />
+      {/* Прицел по рисунку Степана: четыре белые дуги-линзы с тонкой тёмной обводкой, центр пустой. */}
+      <svg className="reticle" viewBox="-21 -21 42 42" aria-hidden="true">
+        {[0, 90, 180, 270].map((r) => (
+          <path
+            key={r}
+            transform={`rotate(${r})`}
+            d="M-11.18 -16.58A20 20 0 0 1 11.18 -16.58L9.39 -13.93A16.8 16.8 0 0 0 -9.39 -13.93z"
+            fill="#fff"
+            stroke="var(--home-ink)"
+            strokeWidth="0.85"
+            strokeLinejoin="round"
+          />
+        ))}
       </svg>
       <div className="map-buttons">
         <button aria-label="Приблизить" onClick={() => mapRef.current?.zoomIn()}>

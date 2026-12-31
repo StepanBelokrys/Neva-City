@@ -1,5 +1,6 @@
 import { useState } from "react";
 import PlaceGlyph from "./PlaceGlyph";
+import { hasBubble } from "../map/pin";
 import { PICKABLE_TYPES, PLACE_LABELS, type Place, type PlaceType } from "../types";
 import Sheet from "./Sheet";
 
@@ -18,7 +19,7 @@ export default function PlaceForm({ initial, isNew, onSave, onCancel }: Props) {
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    onSave({ ...initial, type, name: name.trim() || PLACE_LABELS[type], note: note.trim(), hasTask: type === "home" ? hasTask : undefined });
+    onSave({ ...initial, type, name: name.trim() || PLACE_LABELS[type], note: note.trim(), hasTask: hasBubble(type) ? hasTask : undefined });
   }
 
   return (
@@ -48,7 +49,7 @@ export default function PlaceForm({ initial, isNew, onSave, onCancel }: Props) {
             ))}
           </div>
         </div>
-        {type === "home" && (
+        {hasBubble(type) && (
           <label className="check">
             <input type="checkbox" checked={hasTask} onChange={(e) => setHasTask(e.target.checked)} />
             <span>Есть задание (метка розовая)</span>
